@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { OwnerPetPicker } from "@/components/staff/owner-pet-picker";
+import { PromptPayQr } from "@/components/staff/promptpay-qr";
 import { PAYMENT_METHOD } from "@/components/staff/labels";
-import { askToProceed } from "@/components/staff/live";
-import { EmptyState, Field, Notice } from "@/components/staff/ui";
+import { EmptyState, Field, Notice, Panel, Toolbar } from "@/components/staff/ui";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { parsePromptPayId } from "@/lib/promptpay";
 import { formatSatangTh } from "@/modules/shared/money";
 import type { ChargeView } from "@/modules/billing";
 import { addPosLineAction, checkoutAction } from "./actions";
@@ -36,19 +39,29 @@ export function PosDesk({
   openCharges,
   recent,
   cashShiftOpen,
+  promptPayId,
 }: {
   branch: string;
   products: Product[];
   openCharges: ChargeView[];
   recent: Recent[];
   cashShiftOpen: boolean;
+  promptPayId: string | null;
 }) {
   const router = useRouter();
+  const tPromptPay = useTranslations("promptpay");
+  const confirm = useConfirm();
   const [ownerId, setOwnerId] = useState<string | null>(openCharges[0]?.ownerId ?? null);
   const [ownerName, setOwnerName] = useState(openCharges[0]?.ownerName ?? "");
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  const [showPromptPayQr, setShowPromptPayQr] = useState(false);
+
+  const hasValidPromptPay = useMemo(
+    () => Boolean(promptPayId && parsePromptPayId(promptPayId)),
+    [promptPayId],
+  );
 
   const visible = products.filter(
     (p) =>
@@ -72,9 +85,22 @@ export function PosDesk({
     return [...map.entries()];
   }, [openCharges]);
 
+  function pay(method: Parameters<typeof checkoutAction>[2]) {
+    if (!ownerId || pending) return;
+    start(async () => {
+      if (!(await confirm({
+        title: "ยืนยันรับชำระเงิน",
+        body: `รับชำระด้วย${PAYMENT_METHOD[method]} จำนวน ${formatSatangTh(total)} บาท จากคุณ ${ownerName}?`,
+        confirmLabel: "ยืนยันรับชำระ",
+      }))) return;
+      const res = await checkoutAction(branch, ownerId, method);
+      if (res && !res.ok) setMsg(res.message);
+    });
+  }
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <section className="space-y-4">
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <section className="min-w-0 space-y-4">
         {!cashShiftOpen ? (
           <Notice tone="warn">
             ยังไม่เปิดกะเงินสด — รับเงินสดไม่ได้จนกว่าจะ{" "}
@@ -83,46 +109,23 @@ export function PosDesk({
             </Link>
           </Notice>
         ) : null}
-        <div className="clinic-card space-y-3 p-4">
-          <p className="text-sm font-medium">เลือกลูกค้าก่อนคิดเงิน</p>
-          <OwnerPetPicker
-            branch={branch}
-            mode="owner"
-            placeholder="ค้นชื่อหรือเบอร์"
-            selectedLabel={ownerName ? `กำลังคิดเงิน: ${ownerName}` : undefined}
-            onPickOwner={(owner) => {
-              setOwnerId(owner.id);
-              setOwnerName(owner.displayName);
-            }}
-          />
-          {waitingOwners.length > 0 ? (
-            <div>
-              <p className="mb-2 text-sm text-stone-500">ค้างชำระ</p>
-              <div className="flex flex-wrap gap-2">
-                {waitingOwners.map(([id, info]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      setOwnerId(id);
-                      setOwnerName(info.name);
-                    }}
-                    className={`rounded-full px-3 py-1.5 text-sm ${
-                      ownerId === id ? "bg-teal text-white" : "bg-cream text-ink hover:bg-sand"
-                    }`}
-                  >
-                    {info.name} · {formatSatangTh(info.total)}
-                  </button>
-                ))}
-              </div>
+        <Panel bodyClassName="space-y-3">
+          <Toolbar className="items-start">
+            <div className="min-w-0 flex-[2_1_14rem] space-y-1">
+              <p className="text-sm font-medium">เลือกลูกค้าก่อนคิดเงิน</p>
+              <OwnerPetPicker
+                branch={branch}
+                mode="owner"
+                placeholder="ค้นชื่อหรือเบอร์"
+                selectedLabel={ownerName ? `กำลังคิดเงิน: ${ownerName}` : undefined}
+                onPickOwner={(owner) => {
+                  setOwnerId(owner.id);
+                  setOwnerName(owner.displayName);
+                  setShowPromptPayQr(false);
+                }}
+              />
             </div>
-          ) : null}
-        </div>
-        {!ownerId ? (
-          <EmptyState title="ยังไม่ได้เลือกลูกค้า" hint="ค้นด้านบน หรือกดชื่อจากรายการค้างชำระ แล้วค่อยแตะสินค้า" />
-        ) : (
-          <>
-            <Field label="ค้นสินค้า">
+            <Field label="ค้นสินค้า" className="min-w-0 flex-[1_1_11rem]">
               <Input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
@@ -130,10 +133,41 @@ export function PosDesk({
                 aria-label="ค้นสินค้า"
               />
             </Field>
+          </Toolbar>
+          {waitingOwners.length > 0 ? (
+            <div>
+              <p className="mb-2 text-sm text-stone-500">ค้างชำระ</p>
+              <div className="flex flex-wrap gap-2">
+                {waitingOwners.map(([id, info]) => (
+                  <Button
+                    key={id}
+                    type="button"
+                    size="sm"
+                    variant={ownerId === id ? "default" : "subtle"}
+                    aria-pressed={ownerId === id}
+                    disabled={pending}
+                    onClick={() => {
+                      setOwnerId(id);
+                      setOwnerName(info.name);
+                      setShowPromptPayQr(false);
+                    }}
+                    className="h-auto min-h-8 whitespace-normal py-1.5 text-left"
+                  >
+                    {info.name} · {formatSatangTh(info.total)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </Panel>
+        {!ownerId ? (
+          <EmptyState title="ยังไม่ได้เลือกลูกค้า" hint="ค้นด้านบน หรือกดชื่อจากรายการค้างชำระ แล้วค่อยแตะสินค้า" />
+        ) : (
+          <>
             {visible.length === 0 ? (
               <EmptyState title="ไม่พบสินค้าหน้าร้าน" hint="ยาที่ต้องมีใบสั่งจะไม่โชว์ที่นี่ — จ่ายที่ห้องยา" />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-3 2xl:grid-cols-4">
                 {visible.map((p) => {
                   const outOfStock = Number(p.qtyOnHand) <= 0;
                   return (
@@ -141,7 +175,7 @@ export function PosDesk({
                       key={p.id}
                       type="button"
                       disabled={!ownerId || pending || outOfStock}
-                      className="clinic-card p-4 text-left disabled:opacity-50"
+                      className="clinic-card min-w-0 wrap-break-word p-3 text-left focus-visible:outline-2 focus-visible:outline-teal disabled:opacity-50"
                       onClick={() =>
                         start(async () => {
                           if (!ownerId || outOfStock) return;
@@ -152,10 +186,10 @@ export function PosDesk({
                       }
                     >
                       <p className="font-medium">{p.name}</p>
-                      <p className="mt-1 text-lg font-semibold tabular-nums text-teal">
+                      <p className="mt-1 text-sm font-semibold tabular-nums text-teal">
                         {formatSatangTh(p.defaultPriceSatang)} บาท
                       </p>
-                      <p className={`text-xs ${outOfStock ? "text-coral" : "text-stone-500"}`}>
+                      <p className={`text-[13px] ${outOfStock ? "text-rose-700" : "text-stone-600"}`}>
                         {outOfStock ? "หมดสต็อก — รับของเข้าที่คลังก่อน" : `คงเหลือ ${p.qtyOnHand} ${p.baseUnit}`}
                       </p>
                     </button>
@@ -166,21 +200,20 @@ export function PosDesk({
           </>
         )}
       </section>
-      <aside className="space-y-4">
-        <div className="clinic-card space-y-3 p-5">
-          <h2 className="font-semibold">บิลนี้{ownerName ? ` · ${ownerName}` : ""}</h2>
+      <aside className="min-w-0 space-y-4 lg:sticky lg:top-16 lg:max-h-[calc(100dvh-4rem)] lg:self-start lg:overflow-y-auto">
+        <Panel title={`บิลนี้${ownerName ? ` · ${ownerName}` : ""}`} bodyClassName="space-y-3">
           {msg ? <Notice>{msg}</Notice> : null}
           {ownerCharges.length === 0 ? (
-            <p className="text-sm text-stone-400">ยังไม่มีรายการ — แตะสินค้าด้านซ้าย หรือปิดเคสจากห้องตรวจ</p>
+            <p className="text-sm text-stone-500">ยังไม่มีรายการ — แตะสินค้า หรือปิดเคสจากห้องตรวจ</p>
           ) : (
-            <ul className="space-y-2 text-sm">
+            <ul className="max-h-64 divide-y divide-stone-100 overflow-y-auto text-sm">
               {ownerCharges.map((c) => (
-                <li key={c.id} className="flex justify-between gap-2">
+                <li key={c.id} className="flex justify-between gap-2 py-1.5">
                   <span>
                     {c.description}
-                    {c.petName ? <span className="block text-[11px] text-stone-400">{c.petName}</span> : null}
+                    {c.petName ? <span className="block text-[13px] text-stone-500">{c.petName}</span> : null}
                   </span>
-                  <span className="tabular-nums">{formatSatangTh(c.amountSatang)}</span>
+                  <span className="shrink-0 tabular-nums">{formatSatangTh(c.amountSatang)}</span>
                 </li>
               ))}
             </ul>
@@ -188,49 +221,65 @@ export function PosDesk({
           <p className="border-t border-stone-100 pt-3 text-xl font-semibold tabular-nums">
             รวม {formatSatangTh(total)} บาท
           </p>
-          <div className="grid gap-2">
-            {(["CASH", "PROMPTPAY", "CREDIT_CARD"] as const).map((m) => (
+          {showPromptPayQr && hasValidPromptPay && promptPayId && ownerId && total > 0 ? (
+            <div className="space-y-2">
+              <PromptPayQr promptPayId={promptPayId} amountSatang={total} />
               <Button
-                key={m}
-                variant={m === "CASH" ? "default" : "outline"}
-                disabled={!ownerId || total === 0 || pending || (m === "CASH" && !cashShiftOpen)}
-                onClick={() =>
-                  start(async () => {
-                    if (!ownerId) return;
-                    if (
-                      !askToProceed(
-                        `รับชำระด้วย${PAYMENT_METHOD[m]} จำนวน ${formatSatangTh(total)} บาท จากคุณ ${ownerName}?`,
-                      )
-                    ) {
+                className="w-full"
+                disabled={pending}
+                onClick={() => pay("PROMPTPAY")}
+              >
+                {tPromptPay("confirmPaid")}
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full"
+                disabled={pending}
+                onClick={() => setShowPromptPayQr(false)}
+              >
+                {tPromptPay("cancel")}
+              </Button>
+            </div>
+          ) : (
+            <div className="grid gap-2">
+              {(["CASH", "PROMPTPAY", "CREDIT_CARD"] as const).map((m) => (
+                <Button
+                  key={m}
+                  variant={m === "CASH" ? "default" : "outline"}
+                  disabled={!ownerId || total === 0 || pending || (m === "CASH" && !cashShiftOpen)}
+                  onClick={() => {
+                    if (m === "PROMPTPAY" && hasValidPromptPay) {
+                      setShowPromptPayQr(true);
                       return;
                     }
-                    const res = await checkoutAction(branch, ownerId, m);
-                    if (res && !res.ok) setMsg(res.message);
-                  })
-                }
-              >
-                ชำระด้วย{PAYMENT_METHOD[m]}
-              </Button>
-            ))}
-          </div>
-        </div>
+                    pay(m);
+                  }}
+                >
+                  ชำระด้วย{PAYMENT_METHOD[m]}
+                </Button>
+              ))}
+              {!hasValidPromptPay ? (
+                <p className="text-sm text-stone-500">{tPromptPay("notConfiguredNote")}</p>
+              ) : null}
+            </div>
+          )}
+        </Panel>
         {recent.length > 0 ? (
-          <div className="clinic-card p-5">
-            <h2 className="font-semibold">ใบเสร็จล่าสุด</h2>
-            <ul className="mt-2 space-y-2 text-sm">
+          <Panel title="ใบเสร็จล่าสุด">
+            <ul className="divide-y divide-stone-100 text-sm">
               {recent.slice(0, 6).map((inv) => (
                 <li key={inv.id}>
-                  <Link href={`/${branch}/pos?invoice=${inv.id}`} className="flex justify-between hover:underline">
+                  <Link href={`/${branch}/pos?invoice=${inv.id}`} className="flex justify-between gap-2 py-1.5 hover:underline">
                     <span>
                       {inv.number}
-                      <span className="block text-[11px] text-stone-400">{inv.ownerName}</span>
+                      <span className="block text-[13px] text-stone-500">{inv.ownerName}</span>
                     </span>
                     <span className="tabular-nums">{formatSatangTh(inv.grandTotalSatang)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
-          </div>
+          </Panel>
         ) : null}
       </aside>
     </div>

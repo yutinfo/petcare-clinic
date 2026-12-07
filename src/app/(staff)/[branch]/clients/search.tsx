@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { EmptyState } from "@/components/staff/ui";
+import { Fragment, useEffect, useState } from "react";
+import { EmptyState, Panel, TableShell, Toolbar } from "@/components/staff/ui";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { OwnerSearchHit } from "@/modules/crm";
 
@@ -31,50 +32,79 @@ export function ClientSearch({
   }, [branch, query, router]);
 
   return (
-    <div className="space-y-4">
-      <Input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="ค้นชื่อ เบอร์ หรือรหัส"
-        className="h-14 text-lg"
-        autoFocus
-      />
+    <div className="space-y-3">
+      <Toolbar>
+        <Input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="ค้นชื่อ เบอร์ หรือรหัส"
+          aria-label="ค้นหาลูกค้า"
+          className="max-w-md flex-1"
+          autoFocus
+        />
+      </Toolbar>
       {query.trim().length < 2 ? (
         <EmptyState title="พิมพ์อย่างน้อย 2 ตัวอักษร" hint="ลองเบอร์โทร ชื่อเจ้าของ หรือชื่อสัตว์ เช่น ข้าวปุ้น" />
       ) : hits.length === 0 ? (
         <EmptyState title="ไม่พบลูกค้า" hint="ไปเคาน์เตอร์รับสัตว์เพื่อสร้างลูกค้าใหม่ได้ในหน้าเดียว">
-          <Link
-            href={`/${branch}/reception`}
-            className="inline-flex h-11 items-center rounded-full bg-coral px-5 text-sm font-medium text-white"
-          >
+          <Link href={`/${branch}/reception`} className={buttonVariants({ variant: "coral", size: "sm" })}>
             สร้างลูกค้าใหม่
           </Link>
         </EmptyState>
       ) : (
-        <div className="grid gap-3">
-          {hits.map((owner) => (
-            <article key={owner.id} className="clinic-card p-5">
-              <Link href={`/${branch}/clients/${owner.id}`} className="hover:underline">
-                <h2 className="font-semibold">
-                  {owner.displayName} <span className="text-sm font-normal text-stone-400">{owner.code}</span>
-                </h2>
-              </Link>
-              <p className="text-sm text-stone-500">{owner.phone ?? "ไม่มีเบอร์"}</p>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {owner.pets.map((pet) => (
-                  <li key={pet.id}>
-                    <Link
-                      href={`/${branch}/pets/${pet.id}`}
-                      className="inline-flex min-h-9 items-center rounded-full bg-cream px-3 py-1 text-sm hover:bg-sand"
-                    >
-                      {pet.name} · {pet.speciesNameTh}
-                    </Link>
-                  </li>
+        <Panel title={`ผลค้นหา · ${hits.length}`} flush>
+          <TableShell>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>รหัส</th>
+                  <th>ชื่อ</th>
+                  <th>เบอร์โทร</th>
+                  <th className="hidden md:table-cell">สัตว์เลี้ยง</th>
+                  <th className="num">เปิด</th>
+                </tr>
+              </thead>
+              <tbody>
+                {hits.map((owner) => (
+                  <tr key={owner.id}>
+                    <td className="whitespace-nowrap text-stone-500">{owner.code}</td>
+                    <td>
+                      <Link
+                        href={`/${branch}/clients/${owner.id}`}
+                        className="font-medium text-ink hover:text-teal hover:underline"
+                      >
+                        {owner.displayName}
+                      </Link>
+                    </td>
+                    <td className="whitespace-nowrap tabular-nums text-stone-600">{owner.phone ?? "—"}</td>
+                    <td className="hidden text-stone-600 md:table-cell">
+                      {owner.pets.length === 0 ? (
+                        <span className="text-stone-400">—</span>
+                      ) : (
+                        owner.pets.map((pet, idx) => (
+                          <Fragment key={pet.id}>
+                            {idx > 0 ? <span className="text-stone-400"> · </span> : null}
+                            <Link href={`/${branch}/pets/${pet.id}`} className="hover:text-teal hover:underline">
+                              {pet.name}
+                            </Link>
+                          </Fragment>
+                        ))
+                      )}
+                    </td>
+                    <td className="num">
+                      <Link
+                        href={`/${branch}/clients/${owner.id}`}
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        เปิด
+                      </Link>
+                    </td>
+                  </tr>
                 ))}
-              </ul>
-            </article>
-          ))}
-        </div>
+              </tbody>
+            </table>
+          </TableShell>
+        </Panel>
       )}
     </div>
   );

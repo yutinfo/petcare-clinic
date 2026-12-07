@@ -1,4 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "./client-factory";
 
 const globalForMigrator = globalThis as unknown as { migrator?: PrismaClient };
 
@@ -10,10 +11,7 @@ export function createMigratorClient(url = process.env.MIGRATE_DATABASE_URL): Pr
   if (!url) {
     throw new Error("ต้องตั้ง MIGRATE_DATABASE_URL");
   }
-  return new PrismaClient({
-    datasources: { db: { url } },
-    log: ["error"],
-  });
+  return createPrismaClient(url);
 }
 
 export function getMigrator(): PrismaClient {

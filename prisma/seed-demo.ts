@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { bangkokBusinessDate } from "../src/modules/shared/date";
 
 const DEMO_SLUG = "demo";
 const DEMO_PASSWORD = "demo1234";
@@ -61,6 +62,8 @@ export async function seedDemoClinic(prisma: PrismaClient) {
         code: "BKK",
         name: "สาขาสุขุมวิท",
         isHeadOffice: true,
+        // เบอร์ตัวอย่างสำหรับ QR พร้อมเพย์ในเดโม — ไม่ใช่บัญชีจริง
+        promptPayId: "0812345678",
       },
     }));
 
@@ -93,7 +96,7 @@ export async function seedDemoClinic(prisma: PrismaClient) {
     branchId: branch.id,
     jobTitle: "เจ้าหน้าที่ต้อนรับ",
   });
-  await upsertMembership(prisma, {
+  const vetMembership = await upsertMembership(prisma, {
     tenantId: tenant.id,
     userId: ek.id,
     roleId: vet.id,
@@ -155,6 +158,26 @@ export async function seedDemoClinic(prisma: PrismaClient) {
         type: "ALLERGY",
         severity: "HIGH",
         label: "แพ้ penicillin",
+      },
+    });
+  }
+
+  const today = new Date(`${bangkokBusinessDate()}T00:00:00Z`);
+  const validVaccination = await prisma.vaccination.findFirst({
+    where: { tenantId: tenant.id, petId: khao.id, nextDueAt: { gte: today } },
+    select: { id: true },
+  });
+  if (!validVaccination) {
+    await prisma.vaccination.create({
+      data: {
+        tenantId: tenant.id,
+        branchId: branch.id,
+        petId: khao.id,
+        vaccineName: "วัคซีนพิษสุนัขบ้า",
+        vaccineType: "RABIES",
+        administeredAt: new Date(),
+        administeredById: vetMembership.id,
+        nextDueAt: new Date(today.getTime() + 365 * 86_400_000),
       },
     });
   }
@@ -473,6 +496,7 @@ async function seedCatalogAndStock(
   const food = await prisma.product.findFirst({ where: { tenantId, code: "FOOD3KG" } });
   const flea = await prisma.product.findFirst({ where: { tenantId, code: "FLEA-SPOT" } });
   const toy = await prisma.product.findFirst({ where: { tenantId, code: "TOY-BALL" } });
+  const vaccine = await prisma.product.findFirst({ where: { tenantId, code: "VAX-RAB" } });
   if (amox) {
     await ensureLotWithQty(prisma, {
       tenantId,
@@ -540,6 +564,18 @@ async function seedCatalogAndStock(
       expiryDate: new Date("2028-01-01"),
       qty: 20,
       cost: 4000,
+      receivedById,
+    });
+  }
+  if (vaccine) {
+    await ensureLotWithQty(prisma, {
+      tenantId,
+      branchId,
+      productId: vaccine.id,
+      lotNo: `VAX-${bangkokBusinessDate().slice(0, 4)}`,
+      expiryDate: new Date(`${bangkokBusinessDate(new Date(Date.now() + 365 * 86_400_000))}T00:00:00Z`),
+      qty: 20,
+      cost: 12000,
       receivedById,
     });
   }

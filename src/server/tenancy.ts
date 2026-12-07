@@ -1,16 +1,20 @@
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
+const RESERVED_SLUGS = new Set(["www", "app"]);
+const TENANT_SLUG = /^[a-z0-9-]{2,40}$/;
 
 export function tenantSlugFromHost(hostHeader: string | null): string | null {
-  if (!hostHeader) return process.env.DEV_TENANT_SLUG ?? null;
-  const host = hostHeader.split(":")[0]?.toLowerCase() ?? "";
-  if (LOCAL_HOSTS.has(host)) {
-    return process.env.DEV_TENANT_SLUG ?? "demo";
+  if (!hostHeader) return null;
+  const host = hostHeader.toLowerCase().replace(/:\d+$/, "");
+
+  if (process.env.NODE_ENV !== "production" && LOCAL_HOSTS.has(host)) {
+    const slug = process.env.DEV_TENANT_SLUG;
+    return slug && TENANT_SLUG.test(slug) && !RESERVED_SLUGS.has(slug) ? slug : null;
   }
-  const parts = host.split(".");
-  if (parts.length < 2) return process.env.DEV_TENANT_SLUG ?? null;
-  const slug = parts[0];
-  if (!slug || slug === "www" || slug === "app") return null;
-  return slug;
+
+  const domain = process.env.APP_BASE_DOMAIN?.trim().toLowerCase();
+  if (!domain || !host.endsWith(`.${domain}`)) return null;
+  const slug = host.slice(0, -(domain.length + 1));
+  return TENANT_SLUG.test(slug) && !RESERVED_SLUGS.has(slug) ? slug : null;
 }
 
 const PUBLIC_FIRST = new Set(["login", "portal", "api"]);

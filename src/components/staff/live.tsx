@@ -43,8 +43,10 @@ export function RefreshButton({ label = "รีเฟรช" }: { label?: string
   );
 }
 
-export function askToProceed(message: string): boolean {
-  return window.confirm(message);
+function defaultDateTime(defaultTo: "soon" | "tomorrow-evening") {
+  return defaultTo === "tomorrow-evening"
+    ? bangkokTomorrowAt(18)
+    : datetimeLocalValue(new Date(Date.now() + 30 * 60_000));
 }
 
 export function DateTimeField({
@@ -56,14 +58,7 @@ export function DateTimeField({
   label: string;
   defaultTo: "soon" | "tomorrow-evening";
 }) {
-  const [value, setValue] = useState("");
-  useEffect(() => {
-    setValue(
-      defaultTo === "tomorrow-evening"
-        ? bangkokTomorrowAt(18)
-        : datetimeLocalValue(new Date(Date.now() + 30 * 60_000)),
-    );
-  }, [defaultTo]);
+  const [value, setValue] = useState(() => defaultDateTime(defaultTo));
   return (
     <Field label={label}>
       <Input name={name} type="datetime-local" required value={value} onChange={(e) => setValue(e.target.value)} />

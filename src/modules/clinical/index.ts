@@ -3,4 +3,13 @@ export { getEncounterWorkspace, listWhiteboard, setEncounterStatus } from "./enc
 export { saveSoapDraft, signSoap, addSoapAddendum, type SoapDraft } from "./soap";
 export { recordVitals } from "./vitals";
 export { placeClinicalOrder, completeClinicalOrder } from "./orders";
+export {
+  getVaccinationCertificate,
+  hasValidVaccination,
+  issueVaccinationCertificate,
+  listDueVaccinations,
+  listVaccineProducts,
+  recordVaccination,
+  recordVaccinationInputSchema,
+} from "./vaccination";
 

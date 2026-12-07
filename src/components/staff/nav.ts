@@ -1,16 +1,19 @@
 export const STAFF_NAV = [
-  { href: "", key: "home", tone: "sun", icon: "home" },
-  { href: "reception", key: "reception", tone: "coral", icon: "reception" },
-  { href: "queue", key: "queue", tone: "teal", icon: "queue" },
-  { href: "appointments", key: "appointments", tone: "lavender", icon: "appointments" },
-  { href: "clients", key: "clients", tone: "mint", icon: "clients" },
-  { href: "pharmacy", key: "pharmacy", tone: "rose", icon: "pharmacy" },
-  { href: "inventory", key: "inventory", tone: "sun", icon: "inventory" },
-  { href: "pos", key: "pos", tone: "teal", icon: "pos" },
-  { href: "billing", key: "billing", tone: "sun", icon: "billing" },
-  { href: "boarding", key: "boarding", tone: "sky", icon: "boarding" },
-  { href: "grooming", key: "grooming", tone: "rose", icon: "grooming" },
+  { href: "", key: "home", group: "", tone: "sun", icon: "home" },
+  { href: "reception", key: "reception", group: "front", tone: "coral", icon: "reception" },
+  { href: "queue", key: "queue", group: "front", tone: "teal", icon: "queue" },
+  { href: "appointments", key: "appointments", group: "front", tone: "lavender", icon: "appointments" },
+  { href: "clients", key: "clients", group: "front", tone: "mint", icon: "clients" },
+  { href: "vaccines", key: "vaccines", group: "care", tone: "mint", icon: "vaccines" },
+  { href: "pharmacy", key: "pharmacy", group: "care", tone: "rose", icon: "pharmacy" },
+  { href: "inventory", key: "inventory", group: "care", tone: "sun", icon: "inventory" },
+  { href: "pos", key: "pos", group: "money", tone: "teal", icon: "pos" },
+  { href: "billing", key: "billing", group: "money", tone: "sun", icon: "billing" },
+  { href: "boarding", key: "boarding", group: "services", tone: "sky", icon: "boarding" },
+  { href: "grooming", key: "grooming", group: "services", tone: "rose", icon: "grooming" },
 ] as const;
+
+export const NAV_GROUPS = ["front", "care", "money", "services"] as const;
 
 /** พื้นการ์ดของแผนก — โทนเดียวกับไอคอนในเมนู และคนละความหมายกับสีสถานะคิว */
 export const DEPARTMENT_SURFACE = {

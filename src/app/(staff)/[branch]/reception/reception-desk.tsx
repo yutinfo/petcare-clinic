@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { UserPlus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { WaitMinutes } from "@/components/staff/live";
-import { AlertChip, EmptyState, Field, Notice, PageHeader, StatusBadge } from "@/components/staff/ui";
+import { AlertChip, EmptyState, Field, Notice, PageHeader, Panel, Toolbar } from "@/components/staff/ui";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { OwnerSearchHit, PetSearchHit, SpeciesOption } from "@/modules/crm";
@@ -39,9 +41,9 @@ export function ReceptionDesk({
   const [hits, setHits] = useState<OwnerSearchHit[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [selected, setSelected] = useState<{ owner: OwnerSearchHit; pet: PetSearchHit } | null>(null);
   const t = useTranslations("reception");
-  const status = useTranslations("enum.EncounterStatus");
   const [pending, start] = useTransition();
   const searchBox = useRef<HTMLInputElement>(null);
 
@@ -51,171 +53,182 @@ export function ReceptionDesk({
 
   useEffect(() => {
     if (query.trim().length < 2) {
-      setHits([]);
       return;
     }
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       start(async () => {
         const res = await searchAction(branch, query);
         if (!res.ok) setMessage(res.message);
         else {
           setHits(res.hits);
-          setMessage(res.hits.length === 0 ? "ไม่พบลูกค้า — สร้างใหม่ด้านล่างได้เลย" : null);
+          setMessage(res.hits.length === 0 ? "ไม่พบลูกค้า — กดสร้างลูกค้าใหม่ด้านบนได้เลย" : null);
         }
       });
     }, 180);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [branch, query]);
 
+  const visibleHits = query.trim().length < 2 ? [] : hits;
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <section className="space-y-4">
-        <PageHeader eyebrow={t("eyebrow")} title={t("title")} description={t("description")} />
-        {selected ? (
-          <>
-            {message ? <Notice>{message}</Notice> : null}
-            <CheckInPanel
-              branch={branch}
-              selected={selected}
-              pending={pending}
-              start={start}
-              onError={setMessage}
-              onCancel={() => {
-                setMessage(null);
-                setSelected(null);
-              }}
-            />
-          </>
-        ) : (
-          <>
-        <Input
-          ref={searchBox}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t("searchPlaceholder")}
-          className="h-14 text-lg"
-          aria-label={t("searchLabel")}
-        />
-        {message ? <Notice tone={hits.length === 0 ? "warn" : "error"}>{message}</Notice> : null}
-
-        {query.trim().length < 2 ? (
-          <EmptyState title={t("startTitle")} hint={t("startHint")} />
+    <div className="space-y-4">
+      <PageHeader eyebrow={t("eyebrow")} title={t("title")} description={t("description")}>
+        {!selected ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setDialogError(null);
+              setCreating(true);
+            }}
+          >
+            <UserPlus className="h-4 w-4" />
+            {t("createCustomer")}
+          </Button>
         ) : null}
+      </PageHeader>
 
-        <div className="space-y-3">
-          {hits.map((owner) => (
-            <article key={owner.id} className="clinic-card p-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-semibold">
-                  <Link href={`/${branch}/clients/${owner.id}`} className="hover:underline">
-                    {owner.displayName}
-                  </Link>{" "}
-                  <span className="font-normal text-stone-400">{owner.code}</span>
-                </h2>
-                <p className="text-sm text-stone-500">{owner.phone ?? t("noPhone")}</p>
-              </div>
-              {owner.pets.length === 0 ? (
-                <p className="mt-3 text-sm text-stone-500">{t("noPets")}</p>
-              ) : (
-                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {owner.pets.map((pet) => {
-                    return (
-                      <li key={pet.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelected({ owner, pet });
-                            setCreating(false);
-                            setMessage(null);
-                          }}
-                          className="flex min-h-14 w-full flex-col items-start rounded-xl border border-stone-200 px-3 py-2 text-left hover:border-coral hover:bg-orange-50"
-                        >
-                          <span className="font-medium">
-                            {pet.name}{" "}
-                            <span className="font-normal text-stone-400">{pet.speciesNameTh}</span>
-                          </span>
-                          <span className="text-xs text-stone-500">{pet.code}</span>
-                          {pet.alerts.length > 0 ? (
-                            <span className="mt-1 text-xs font-medium text-rose-700">
-                              {pet.alerts.map((a) => a.label).join(" · ")}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </article>
-          ))}
-        </div>
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section className="min-w-0 space-y-3">
+          {selected ? (
+            <>
+              {message ? <Notice>{message}</Notice> : null}
+              <CheckInPanel
+                branch={branch}
+                selected={selected}
+                pending={pending}
+                start={start}
+                onError={setMessage}
+                onCancel={() => {
+                  setMessage(null);
+                  setSelected(null);
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <Toolbar>
+                <Input
+                  ref={searchBox}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t("searchPlaceholder")}
+                  aria-label={t("searchLabel")}
+                  className="flex-1"
+                />
+              </Toolbar>
+              {message ? <Notice tone={visibleHits.length === 0 ? "warn" : "error"}>{message}</Notice> : null}
 
-        <div className="clinic-card border-dashed p-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="font-semibold">{t("newCustomer")}</h2>
-              <p className="text-sm text-stone-500">{t("newCustomerHint")}</p>
-            </div>
-            <Button type="button" variant="outline" onClick={() => setCreating((v) => !v)}>
-              {creating ? t("closeForm") : t("createCustomer")}
-            </Button>
+              {query.trim().length < 2 ? (
+                <EmptyState title={t("startTitle")} hint={t("startHint")} />
+              ) : null}
+
+              {visibleHits.length > 0 ? (
+                <div className="space-y-2">
+                  {visibleHits.map((owner) => (
+                    <article key={owner.id} className="clinic-card p-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h2 className="text-sm font-semibold">
+                          <Link href={`/${branch}/clients/${owner.id}`} className="hover:underline">
+                            {owner.displayName}
+                          </Link>{" "}
+                          <span className="font-normal text-stone-400">{owner.code}</span>
+                        </h2>
+                        <p className="text-sm text-stone-500">{owner.phone ?? t("noPhone")}</p>
+                      </div>
+                      {owner.pets.length === 0 ? (
+                        <p className="mt-2 text-sm text-stone-500">{t("noPets")}</p>
+                      ) : (
+                        <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {owner.pets.map((pet) => (
+                            <li key={pet.id}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelected({ owner, pet });
+                                  setCreating(false);
+                                  setMessage(null);
+                                }}
+                                className="flex w-full flex-col items-start rounded-lg border border-stone-200 px-3 py-2 text-left text-sm hover:border-coral hover:bg-orange-50"
+                              >
+                                <span className="font-medium">
+                                  {pet.name}{" "}
+                                  <span className="font-normal text-stone-400">{pet.speciesNameTh}</span>
+                                </span>
+                                <span className="text-xs text-stone-500">{pet.code}</span>
+                                {pet.alerts.length > 0 ? (
+                                  <span className="mt-0.5 text-xs font-medium text-rose-700">
+                                    {pet.alerts.map((a) => a.label).join(" · ")}
+                                  </span>
+                                ) : null}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              ) : null}
+            </>
+          )}
+        </section>
+
+        <aside className="min-w-0">
+          <Panel title={`${t("queueTitle")} · ${initialWaiting.length}`} flush>
+            {initialWaiting.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-stone-500">{t("emptyQueue")}</p>
+            ) : (
+              <ul className="divide-y divide-stone-100">
+                {initialWaiting.map((enc) => (
+                  <li key={enc.id}>
+                    <Link
+                      href={`/${branch}/encounters/${enc.id}`}
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-stone-50"
+                    >
+                      <span className="min-w-0 truncate">
+                        <span className="font-medium text-ink">{enc.petName}</span>
+                        <span className="text-stone-500"> · {enc.ownerName}</span>
+                      </span>
+                      <span className="shrink-0 text-xs tabular-nums text-stone-500">
+                        <WaitMinutes iso={enc.arrivedAt} prefix="" />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </aside>
+      </div>
+
+      <Dialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        title={t("newCustomer")}
+        description={t("newCustomerHint")}
+        size="lg"
+      >
+        {dialogError ? (
+          <div className="mb-3">
+            <Notice>{dialogError}</Notice>
           </div>
-          {creating ? (
-            <NewCustomerForm
-              branch={branch}
-              species={species}
-              pending={pending}
-              onCreated={(owner, pet) => {
-                setSelected({ owner, pet });
-                setCreating(false);
-                setMessage(null);
-                setQuery(owner.phone ?? pet.name);
-              }}
-              onError={setMessage}
-              start={start}
-            />
-          ) : null}
-        </div>
-          </>
-        )}
-      </section>
-
-      <aside className="space-y-3">
-        <h2 className="font-semibold">{t("queueTitle")}</h2>
-        {initialWaiting.length === 0 ? (
-          <EmptyState title={t("emptyQueue")} hint={t("emptyQueueHint")} />
-        ) : (
-          <ul className="space-y-2">
-            {initialWaiting.map((enc) => (
-                <li key={enc.id}>
-                  <Link href={`/${branch}/encounters/${enc.id}`} className="clinic-card block p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs text-stone-400">{enc.number}</p>
-                      <StatusBadge
-                        value={enc.status}
-                        map={{
-                          WAITING: status("WAITING"),
-                          IN_PROGRESS: status("IN_PROGRESS"),
-                          PENDING_RESULT: status("PENDING_RESULT"),
-                          READY_TO_BILL: status("READY_TO_BILL"),
-                          CLOSED: status("CLOSED"),
-                          CANCELLED: status("CANCELLED"),
-                        }}
-                      />
-                    </div>
-                    <p className="mt-1 font-medium">
-                      {enc.petName} · {enc.ownerName}
-                    </p>
-                    <p className="text-xs text-stone-500">
-                      <WaitMinutes iso={enc.arrivedAt} />
-                      {enc.chiefComplaint ? ` · ${enc.chiefComplaint}` : ""}
-                    </p>
-                  </Link>
-                </li>
-              ))}
-          </ul>
-        )}
-      </aside>
+        ) : null}
+        <NewCustomerForm
+          branch={branch}
+          species={species}
+          pending={pending}
+          onCreated={(owner, pet) => {
+            setSelected({ owner, pet });
+            setCreating(false);
+            setDialogError(null);
+            setMessage(null);
+            setQuery(owner.phone ?? pet.name);
+          }}
+          onError={setDialogError}
+          start={start}
+        />
+      </Dialog>
     </div>
   );
 }
@@ -239,7 +252,7 @@ function NewCustomerForm({
   const defaultSpecies = species[0]?.id ?? "";
   return (
     <form
-      className="mt-4 grid gap-3 sm:grid-cols-2"
+      className="grid gap-3 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -285,7 +298,7 @@ function NewCustomerForm({
         </Select>
       </Field>
       <div className="sm:col-span-2">
-        <Button type="submit" className="h-12 w-full" disabled={pending}>
+        <Button type="submit" className="w-full" disabled={pending}>
           {pending ? t("saving") : t("saveAndWeigh")}
         </Button>
       </div>
@@ -317,7 +330,7 @@ function CheckInPanel({
 
   return (
     <form
-      className="clinic-card space-y-3 border-2 border-coral p-5"
+      className="clinic-card space-y-3 border-2 border-coral p-4"
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -334,15 +347,15 @@ function CheckInPanel({
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="text-sm text-stone-500">{t("selected")}</p>
-          <h2 className="text-xl font-semibold">
+          <p className="text-xs text-stone-500">{t("selected")}</p>
+          <h2 className="text-base font-semibold">
             {selected.pet.name} · {selected.owner.displayName}
           </h2>
           <p className="text-sm text-stone-500">
             {selected.pet.speciesNameTh} · {selected.pet.code}
           </p>
         </div>
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           {t("changePet")}
         </Button>
       </div>
@@ -371,7 +384,7 @@ function CheckInPanel({
       <Field label={t("complaint")}>
         <Input name="chiefComplaint" placeholder={t("complaintPlaceholder")} />
       </Field>
-      <Button type="submit" className="h-12 w-full" variant="coral" disabled={pending}>
+      <Button type="submit" className="w-full" variant="coral" disabled={pending}>
         {pending ? t("opening") : t("openCase")}
       </Button>
     </form>

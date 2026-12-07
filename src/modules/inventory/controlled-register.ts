@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { toCsvText } from "@/lib/csv";
 import { bangkokBusinessDate, BusinessError, formatThaiDateTime, toBuddhistYear } from "@/modules/shared";
 import type { AppContext } from "@/server/context";
 
@@ -235,8 +236,6 @@ export function controlledRegisterCsv(data: Awaited<ReturnType<typeof getControl
   if (data.mismatch) {
     summary.push(["⚠ ยอดคำนวณได้", data.computedBalance, "ไม่ตรงกับคงเหลือแถวสุดท้าย", data.lastBalance]);
   }
-  const all = [header, ...rows, ...summary];
-  return all
-    .map((cols) => cols.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(","))
-    .join("\r\n");
+  // csvCell กันเลขล็อต/หมายเหตุที่ขึ้นต้นด้วย = + - @ ถูกตีความเป็นสูตรตอนเปิดใน Excel
+  return toCsvText([header, ...rows, ...summary]);
 }

@@ -6,6 +6,7 @@ import {
   subtractSatang,
 } from "@/modules/shared";
 import type { AppContext } from "@/server/context";
+import { branchReadFilter } from "@/server/policy/ability";
 
 export type ChargeDraft = {
   ownerId: string;
@@ -29,6 +30,22 @@ export type ChargeDraft = {
   vatRatePercent?: string | number;
   performedById?: string | null;
 };
+
+export async function assertBillingOwner(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  ownerId: string,
+  petId?: string | null,
+) {
+  const owner = await tx.owner.findFirst({ where: { id: ownerId, tenantId }, select: { id: true } });
+  if (!owner) throw new BusinessError("ไม่พบลูกค้ารายนี้ในคลินิก", "BILLING_OWNER_NOT_FOUND");
+  if (petId == null) return;
+
+  const pet = await tx.pet.findFirst({ where: { id: petId, tenantId }, select: { ownerId: true } });
+  if (!pet || pet.ownerId !== owner.id) {
+    throw new BusinessError("สัตว์ตัวนี้ไม่ได้เป็นของลูกค้าที่เลือก", "BILLING_PET_OWNER_MISMATCH");
+  }
+}
 
 export async function insertChargeItem(
   tx: Prisma.TransactionClient,
@@ -83,9 +100,10 @@ export async function insertChargeItem(
 export async function addManualCharge(ctx: AppContext, input: ChargeDraft) {
   ctx.can("billing:charge");
   if (!ctx.branchId) throw new BusinessError("ต้องระบุสาขา");
-  return ctx.tx((tx) =>
-    insertChargeItem(tx, ctx.tenantId, ctx.branchId!, ctx.actor.membershipId, input),
-  );
+  return ctx.tx(async (tx) => {
+    await assertBillingOwner(tx, ctx.tenantId, input.ownerId, input.petId);
+    return insertChargeItem(tx, ctx.tenantId, ctx.branchId!, ctx.actor.membershipId, input);
+  });
 }
 
 export async function listOpenCharges(ctx: AppContext, ownerId?: string) {
@@ -111,9 +129,15 @@ export async function listOpenCharges(ctx: AppContext, ownerId?: string) {
 
 export async function listEncounterCharges(ctx: AppContext, encounterId: string) {
   ctx.can("billing:read");
+  const branches = branchReadFilter(ctx.actor);
   return ctx.tx(async (tx) => {
     const rows = await tx.chargeItem.findMany({
-      where: { encounterId, status: { in: ["OPEN", "INVOICED"] } },
+      where: {
+        encounterId,
+        encounter: branches,
+        ...branches,
+        status: { in: ["OPEN", "INVOICED"] },
+      },
       orderBy: { occurredAt: "asc" },
     });
     return rows.map(toChargeView);

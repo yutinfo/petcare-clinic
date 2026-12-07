@@ -3,7 +3,7 @@ import { availableFefoQty } from "@/modules/inventory";
 import { BusinessError, buddhistYearPeriod } from "@/modules/shared";
 import { formatDocumentNumber, nextDocumentNumber } from "@/modules/tax";
 import type { AppContext } from "@/server/context";
-import { insertChargeItem } from "./charge";
+import { assertBillingOwner, insertChargeItem } from "./charge";
 import { issueInvoiceFromCharges } from "./invoice";
 
 export async function addPosLine(
@@ -23,6 +23,7 @@ export async function addPosLine(
   }
 
   return ctx.tx(async (tx) => {
+    await assertBillingOwner(tx, ctx.tenantId, input.ownerId, input.petId);
     const product = await tx.product.findFirst({
       where: { id: input.productId, isActive: true, deletedAt: null },
     });
@@ -41,7 +42,19 @@ export async function addPosLine(
     }
 
     let saleId = input.posSaleId ?? null;
-    if (!saleId) {
+    if (saleId) {
+      const sale = await tx.posSale.findFirst({
+        where: {
+          id: saleId,
+          tenantId: ctx.tenantId,
+          branchId: ctx.branchId!,
+          ownerId: input.ownerId,
+          status: "OPEN",
+        },
+        select: { id: true },
+      });
+      if (!sale) throw new BusinessError("ไม่พบบิลที่เปิดค้างของลูกค้ารายนี้ในสาขา", "BILLING_POS_SALE_NOT_FOUND");
+    } else {
       const period = buddhistYearPeriod();
       const branch = await tx.branch.findFirst({ where: { id: ctx.branchId! } });
       if (!branch) throw new BusinessError("ไม่พบสาขา");
@@ -79,12 +92,14 @@ export async function addPosLine(
 
 export async function checkoutOwner(ctx: AppContext, ownerId: string, method: "CASH" | "PROMPTPAY" | "CREDIT_CARD") {
   ctx.can("billing:invoice");
-  const open = await ctx.tx((tx) =>
-    tx.chargeItem.findMany({
-      where: { ownerId, branchId: ctx.branchId!, status: "OPEN" },
+  if (!ctx.branchId) throw new BusinessError("ต้องระบุสาขา");
+  const open = await ctx.tx(async (tx) => {
+    await assertBillingOwner(tx, ctx.tenantId, ownerId);
+    return tx.chargeItem.findMany({
+      where: { tenantId: ctx.tenantId, ownerId, branchId: ctx.branchId!, status: "OPEN" },
       select: { id: true, posSaleId: true },
-    }),
-  );
+    });
+  });
   if (open.length === 0) throw new BusinessError("ไม่มีรายการค้างชำระ");
   return issueInvoiceFromCharges(ctx, {
     chargeIds: open.map((c) => c.id),

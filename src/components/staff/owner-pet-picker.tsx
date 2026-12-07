@@ -29,7 +29,6 @@ export function OwnerPetPicker({
 
   useEffect(() => {
     if (query.trim().length < 2) {
-      setHits([]);
       return;
     }
     const t = setTimeout(() => {
@@ -45,6 +44,8 @@ export function OwnerPetPicker({
     return () => clearTimeout(t);
   }, [branch, query]);
 
+  const visibleHits = query.trim().length < 2 ? [] : hits;
+
   return (
     <div className="space-y-2">
       <Input
@@ -59,11 +60,11 @@ export function OwnerPetPicker({
       />
       {selectedLabel ? <p className="text-sm font-medium text-teal">{selectedLabel}</p> : null}
       {error ? <Notice>{error}</Notice> : null}
-      {query.trim().length >= 2 && !pending && hits.length === 0 && !error ? (
+      {query.trim().length >= 2 && !pending && visibleHits.length === 0 && !error ? (
         <EmptyState title="ไม่พบลูกค้า" hint="ลองเบอร์โทร หรือสร้างใหม่ที่หน้า รับสัตว์" />
       ) : null}
       <ul className="space-y-2">
-        {hits.map((owner) => (
+        {visibleHits.map((owner) => (
           <li key={owner.id} className="clinic-card p-3">
             <button
               type="button"

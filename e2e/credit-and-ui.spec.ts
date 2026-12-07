@@ -1,11 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../src/server/db/client-factory";
 
-const prisma = new PrismaClient({
-  datasources: {
-    db: { url: "postgresql://app_migrator:app_migrator_dev@localhost:5432/petcare?schema=public" },
-  },
-});
+const prisma = createPrismaClient(
+  "postgresql://app_migrator:app_migrator_dev@localhost:5432/petcare?schema=public",
+);
 
 async function login(page: Page, email: string) {
   await page.goto("/login");
@@ -13,6 +11,18 @@ async function login(page: Page, email: string) {
   await page.getByLabel("รหัสผ่าน").fill("demo1234");
   await page.getByRole("button", { name: "เข้าสู่ระบบ" }).click();
   await page.waitForURL(/\/bkk(\/|$)/, { timeout: 30_000 });
+}
+
+/** ค่าสีจากตัวแปรธีม Tailwind ในหน้าเดียวกัน — ไม่ผูกกับรูปแบบค่าสี (rgb/oklch/lab) ที่เปลี่ยนตามเวอร์ชัน */
+async function themeColor(page: Page, token: string) {
+  return page.evaluate((name) => {
+    const el = document.createElement("span");
+    el.style.color = `var(--color-${name})`;
+    document.body.append(el);
+    const value = getComputedStyle(el).color;
+    el.remove();
+    return value;
+  }, token);
 }
 
 test.afterAll(async () => {
@@ -55,20 +65,21 @@ test("ผู้จัดการออกใบลดหนี้จากบ�
   await login(page, "ann@demo.local");
   await page.goto("/bkk/billing");
   await expect(page.getByRole("heading", { name: "ลดยอดบิลที่ออกแล้ว" })).toBeVisible();
+  await page.getByRole("row", { name: new RegExp(number) }).getByRole("button", { name: "ลดยอด" }).click();
 
   const hint = page.getByText("เป็นยอดสุทธิที่ควรเป็นหลังใบนี้");
   await expect(hint).toBeVisible();
   const hintSize = await hint.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
   expect(hintSize).toBeGreaterThanOrEqual(13);
   const hintColor = await hint.evaluate((el) => getComputedStyle(el).color);
-  expect(hintColor === "rgb(120, 113, 108)" || hintColor.startsWith("oklch(0.553")).toBe(true);
+  expect(hintColor).toBe(await themeColor(page, "stone-500"));
 
   const issueButton = page.getByRole("button", { name: "ออกใบลดหนี้" });
   await expect(issueButton).toBeDisabled();
   const disabledColor = await issueButton.evaluate((el) => getComputedStyle(el).color);
   const disabledBg = await issueButton.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(disabledColor === "rgb(87, 83, 78)" || disabledColor.startsWith("oklch(0.444")).toBe(true);
-  expect(disabledBg === "rgb(231, 229, 228)" || disabledBg.startsWith("oklch(0.923")).toBe(true);
+  expect(disabledColor).toBe(await themeColor(page, "stone-600"));
+  expect(disabledBg).toBe(await themeColor(page, "stone-200"));
 
   await page.getByLabel("บิลที่ออกแล้ว").selectOption(invoice.id);
   await page.getByLabel("ยอดที่ถูกต้อง (บาท)").fill("200");
@@ -76,8 +87,8 @@ test("ผู้จัดการออกใบลดหนี้จากบ�
   await expect(page.getByText("9.81 บาท")).toBeVisible();
   await page.getByLabel("รายละเอียด").fill("คิดค่าตรวจสูงไป");
 
-  page.once("dialog", (dialog) => dialog.accept());
   await issueButton.click();
+  await page.getByRole("dialog").getByRole("button", { name: "ยืนยันออกใบลดหนี้" }).click();
   await page.waitForURL(/\/bkk\/billing\/credit-notes\/[0-9a-f-]{36}/, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "ใบลดหนี้" })).toBeVisible();
   await expect(page.getByText(number)).toBeVisible();
@@ -99,10 +110,8 @@ test("ข้อความช่วย ป้ายช่องกรอก แ
 
   await page.goto("/bkk/billing");
   await expect(page.getByRole("heading", { name: "ลดยอดบิลที่ออกแล้ว" })).toHaveCount(0);
-  const navHint = page.getByText("กะเงินสดและใบลดหนี้");
-  await expect(navHint).toBeVisible();
-  const navSize = await navHint.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
-  expect(navSize).toBeGreaterThanOrEqual(13);
+  // แถบเมนูแบบแน่นย้ายคำอธิบายเมนูไปเป็น tooltip ของลิงก์ หัวกลุ่มเมนูบอกบริบทแทน
+  await expect(page.getByRole("link", { name: "การเงิน", exact: true })).toHaveAttribute("title", "กะเงินสดและใบลดหนี้");
 
   await page.goto("/bkk/reception");
   await page.getByLabel("ค้นหาเจ้าของหรือสัตว์").fill("ข้าวปุ้น");
@@ -131,14 +140,12 @@ test("ข้อความช่วย ป้ายช่องกรอก แ
 
   await page.goto("/bkk/grooming");
   const queue = page.getByText("ยังไม่มีคิววันนี้");
-  const openQueue = page.getByRole("button", { name: "เปิดคิว" });
+  const newQueueButton = page.getByRole("button", { name: "เปิดคิวใหม่" });
   await expect(queue).toBeVisible();
+  await expect(newQueueButton).toBeVisible();
+  await newQueueButton.click();
+  const openQueue = page.getByRole("button", { name: "เปิดคิว", exact: true });
   await expect(openQueue).toBeVisible();
-  const queueBox = await queue.boundingBox();
-  const formBox = await openQueue.boundingBox();
-  expect(queueBox).not.toBeNull();
-  expect(formBox).not.toBeNull();
-  expect(formBox!.x).toBeGreaterThan(queueBox!.x + queueBox!.width - 8);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(openQueue).toBeInViewport();

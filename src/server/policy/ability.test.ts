@@ -21,4 +21,14 @@ describe("RBAC", () => {
     expect(ability.can("billing:invoice", { branchId: "branch-a" })).toBe(true);
     expect(ability.can("billing:invoice", { branchId: "branch-b" })).toBe(false);
   });
+
+  it("report:tenant ขยายสิทธิ์อ่านที่มีอยู่ แต่ขยายสิทธิ์เขียนไม่ได้", () => {
+    const ability = buildAbility({
+      ...receptionist,
+      permissions: new Set([...receptionist.permissions, "report:tenant"]),
+    });
+    expect(ability.can("patient:read", { branchId: "branch-b" })).toBe(true);
+    expect(ability.can("billing:read", { branchId: "branch-b" })).toBe(false);
+    expect(ability.can("billing:invoice", { branchId: "branch-b" })).toBe(false);
+  });
 });

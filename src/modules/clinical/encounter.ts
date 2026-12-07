@@ -1,5 +1,6 @@
 import { BusinessError } from "@/modules/shared";
 import type { AppContext } from "@/server/context";
+import { branchReadFilter, buildAbility } from "@/server/policy/ability";
 
 const OPEN_STATUSES = ["WAITING", "IN_PROGRESS", "PENDING_RESULT", "READY_TO_BILL"] as const;
 
@@ -22,30 +23,38 @@ export async function getEncounterWorkspace(ctx: AppContext, encounterId: string
         soapNotes: { orderBy: { createdAt: "desc" }, include: { addenda: true } },
         orders: { include: { serviceItem: true }, orderBy: { orderedAt: "asc" } },
         prescriptions: { include: { product: true, dispenses: true }, orderBy: { prescribedAt: "asc" } },
-        chargeItems: { orderBy: { occurredAt: "asc" } },
       },
     });
     if (!enc) throw new BusinessError("ไม่พบเคส");
-    ctx.can("patient:read", { branchId: enc.branchId });
-    const isSystem = ctx.actor.kind === "system";
-    const clinical = isSystem || ctx.actor.permissions.has("clinical:read");
+    const resource = { branchId: enc.branchId };
+    ctx.can("patient:read", resource);
+    const ability = buildAbility(ctx.actor);
+    const branches = branchReadFilter(ctx.actor);
+    const clinical = ability.can("clinical:read", resource);
     const can = {
       clinicalRead: clinical,
-      clinicalWrite: isSystem || ctx.actor.permissions.has("clinical:write"),
-      clinicalSign: isSystem || ctx.actor.permissions.has("clinical:sign"),
-      pharmacyPrescribe: isSystem || ctx.actor.permissions.has("pharmacy:prescribe"),
+      clinicalWrite: ability.can("clinical:write", resource),
+      clinicalSign: ability.can("clinical:sign", resource),
+      pharmacyPrescribe: ability.can("pharmacy:prescribe", resource),
     };
 
     const prior = clinical
       ? await tx.soapNote.findMany({
-      where: {
-        encounter: { petId: enc.petId, id: { not: enc.id } },
-        signedAt: { not: null },
-      },
-      orderBy: { signedAt: "desc" },
-      take: 3,
-      include: { encounter: { select: { number: true, arrivedAt: true } } },
-    })
+          where: {
+            encounter: { petId: enc.petId, id: { not: enc.id }, ...branches },
+            signedAt: { not: null },
+          },
+          orderBy: { signedAt: "desc" },
+          take: 3,
+          include: { encounter: { select: { number: true, arrivedAt: true } } },
+        })
+      : [];
+
+    const charges = ability.can("billing:read", resource)
+      ? await tx.chargeItem.findMany({
+          where: { encounterId: enc.id, ...branches },
+          orderBy: { occurredAt: "asc" },
+        })
       : [];
 
     const products = clinical
@@ -145,7 +154,7 @@ export async function getEncounterWorkspace(ctx: AppContext, encounterId: string
         status: rx.status,
       }))
         : [],
-      charges: enc.chargeItems.map((c) => ({
+      charges: charges.map((c) => ({
         id: c.id,
         description: c.description,
         qty: c.qty.toString(),

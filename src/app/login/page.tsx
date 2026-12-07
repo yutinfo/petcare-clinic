@@ -10,6 +10,7 @@ export default async function LoginPage({
 }) {
   const { from } = await searchParams;
   const t = await getTranslations("login");
+  const showDemo = process.env.NODE_ENV !== "production" || process.env.DEMO_MODE === "1";
   const cards = [
     { title: t("cardReception"), hint: t("cardReceptionHint") },
     { title: t("cardSoap"), hint: t("cardSoapHint") },
@@ -47,7 +48,11 @@ export default async function LoginPage({
         <h2 className="mt-1 text-2xl font-semibold">{t("title")}</h2>
         <p className="mt-2 text-sm text-stone-500">{t("hint")}</p>
         <div className="mt-6">
-          <LoginForm from={from} />
+          <LoginForm
+            from={from}
+            showDemo={showDemo}
+            demoPassword={showDemo ? process.env.DEMO_LOGIN_PASSWORD : undefined}
+          />
         </div>
       </section>
     </main>

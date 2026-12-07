@@ -3,6 +3,7 @@ import { z } from "zod";
 import { BusinessError } from "@/modules/shared";
 import { writeAuditLog } from "@/server/audit";
 import type { AppContext } from "@/server/context";
+import { assertBranchWrite } from "@/server/policy/ability";
 import { buildInstructionTh, calculateDose, frequencyTimesPerDay, parseStrengthMg } from "./dose";
 
 export const prescribeInputSchema = z.object({
@@ -44,7 +45,7 @@ export async function prescribe(ctx: AppContext, raw: PrescribeInput) {
       },
     });
     if (!encounter) throw new BusinessError("ไม่พบเคส");
-    ctx.can("pharmacy:prescribe", { branchId: encounter.branchId });
+    assertBranchWrite(ctx, "pharmacy:prescribe", encounter.branchId);
     if (["CLOSED", "CANCELLED"].includes(encounter.status)) {
       throw new BusinessError("เคสนี้ปิดแล้ว สั่งยาไม่ได้");
     }
@@ -102,7 +103,7 @@ export async function prescribe(ctx: AppContext, raw: PrescribeInput) {
     const rx = await tx.prescription.create({
       data: {
         tenantId: ctx.tenantId,
-        branchId: ctx.branchId!,
+        branchId: encounter.branchId,
         encounterId: encounter.id,
         petId: encounter.petId,
         productId: product.id,

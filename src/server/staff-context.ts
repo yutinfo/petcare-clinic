@@ -1,44 +1,62 @@
+import { cache } from "react";
 import { headers } from "next/headers";
-import { UnauthenticatedError, BusinessError } from "@/modules/shared";
+import { redirect } from "next/navigation";
+import { UnauthenticatedError } from "@/modules/shared";
 import { auth } from "@/server/auth/config";
+import { loadStaffClaims } from "@/server/auth/claims";
 import { createAppContext, type AppContext } from "@/server/context";
 import { prisma } from "@/server/db/prisma";
 import { tenantSlugFromHost } from "@/server/tenancy";
 
-export async function getStaffContext(branchCode: string): Promise<AppContext> {
+const getCurrentStaff = cache(async () => {
   const session = await auth();
-  if (!session?.user?.id || session.user.kind !== "staff") {
+  const user = session?.user;
+  if (!user?.id || user.kind !== "staff" || !user.tenantId || !user.membershipId) {
     throw new UnauthenticatedError();
   }
 
-  const headerList = await headers();
-  const slugFromHost = tenantSlugFromHost(headerList.get("host"));
-  const tenantId = session.user.tenantId;
-  const tenantSlug = session.user.tenantSlug;
-  if (!tenantId || !tenantSlug) {
-    throw new BusinessError("บัญชีนี้ยังไม่ได้ผูกกับคลินิก");
-  }
-  if (slugFromHost && slugFromHost !== tenantSlug) {
-    throw new BusinessError("โดเมนไม่ตรงกับคลินิกในเซสชัน");
-  }
+  const tenantSlug = tenantSlugFromHost((await headers()).get("host"));
+  if (!tenantSlug || tenantSlug !== user.tenantSlug) throw new UnauthenticatedError();
 
+  const claims = await loadStaffClaims(user.id, tenantSlug, {
+    tenantId: user.tenantId,
+    membershipId: user.membershipId,
+  });
+  if (!claims) throw new UnauthenticatedError();
+  return { userId: user.id, claims };
+});
+
+export async function getStaffContext(branchCode: string): Promise<AppContext> {
+  const { userId, claims } = await getCurrentStaff();
   const code = branchCode.toUpperCase();
-  const branchId = session.user.branches.find((b) => b.code.toUpperCase() === code)?.id;
-  if (!branchId) {
-    throw new BusinessError("ไม่มีสิทธิ์เข้าสาขานี้");
-  }
+  const branch = claims.branches.find((branch) => branch.code.toUpperCase() === code);
+  if (!branch) throw new UnauthenticatedError();
 
   return createAppContext({
     db: prisma,
-    tenantId,
-    branchId,
+    tenantId: claims.tenantId,
+    branchId: branch.id,
     actor: {
-      userId: session.user.id,
-      membershipId: session.user.membershipId ?? null,
-      displayName: session.user.displayName,
+      userId,
+      membershipId: claims.membershipId,
+      displayName: claims.displayName,
       kind: "staff",
-      permissions: new Set(session.user.permissions),
-      branchIds: new Set(session.user.branches.map((b) => b.id)),
+      permissions: new Set(claims.permissions),
+      branchIds: new Set(claims.branches.map((branch) => branch.id)),
     },
   });
+}
+
+/**
+ * โหลดข้อมูลของหน้าแบบต้องล็อกอิน — ถ้าเซสชันหมดให้ส่งไปหน้า login
+ * แยกจาก JSX เพราะ React 19 compiler ห้ามสร้าง JSX ใน try/catch
+ * (error ตอน render จับด้วย try/catch ไม่ได้ ต้องใช้ error boundary)
+ */
+export async function loadOrLogin<T>(load: () => Promise<T>, loginPath = "/login"): Promise<T> {
+  try {
+    return await load();
+  } catch (err) {
+    if (err instanceof UnauthenticatedError) redirect(loginPath);
+    throw err;
+  }
 }

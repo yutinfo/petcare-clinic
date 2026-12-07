@@ -34,7 +34,7 @@ export default async function StaffLayout({
           }}
         >
           <button
-            className="text-sm text-stone-500 underline-offset-2 hover:text-ink hover:underline"
+            className="shrink-0 text-xs text-stone-500 underline-offset-2 hover:text-ink hover:underline"
             type="submit"
           >
             {t("signOut")}

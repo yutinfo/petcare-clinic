@@ -16,6 +16,45 @@ beforeAll(async () => {
 });
 
 describe("จ่ายยา FEFO", () => {
+  it("ปฏิเสธใบสั่งยาคนละสาขากับคลังที่กำลังจ่าย แม้พนักงานเข้าถึงทั้งสองสาขา", async () => {
+    const f = await seedMiniClinic(h.migrator);
+    const otherBranch = await h.migrator.branch.create({
+      data: { tenantId: f.tenantId, code: "CNX", name: "สาขาทดสอบ" },
+    });
+    const ctx = staffContext(h.app, f);
+    const checked = await checkInPet(ctx, { petId: f.pet.id, weightKg: "12.4" });
+    const rx = await prescribe(ctx, {
+      encounterId: checked.encounterId,
+      productId: f.product.id,
+      route: "PO",
+      frequencyCode: "BID",
+      durationDays: 7,
+      doseAmount: "1",
+    });
+    const lot = await addLot(h.migrator, {
+      tenantId: f.tenantId,
+      branchId: otherBranch.id,
+      productId: f.product.id,
+      lotNo: "CNX-STOCK",
+      expiry: plusDays(30),
+      qty: 20,
+      actorId: f.actorId,
+    });
+    const otherCtx = staffContext(h.app, { ...f, branchId: otherBranch.id }, ["pharmacy:dispense"], [
+      f.branchId, otherBranch.id,
+    ]);
+
+    await expect(dispensePrescription(otherCtx, { prescriptionId: rx.id })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    const onHand = await h.migrator.stockOnHand.findFirstOrThrow({ where: { lotId: lot.id } });
+    expect(onHand.qtyBase.toString()).toBe("20");
+    expect(await h.migrator.dispense.count({ where: { prescriptionId: rx.id } })).toBe(0);
+    expect(await h.migrator.chargeItem.count({
+      where: { encounterId: checked.encounterId, itemType: "PRODUCT" },
+    })).toBe(0);
+  });
+
   it("ตัดล็อตหมดอายุก่อน พร้อมตั้ง ChargeItem ในทรานแซกชันเดียว", async () => {
     const f = await seedMiniClinic(h.migrator);
     const ctx = staffContext(h.app, f);

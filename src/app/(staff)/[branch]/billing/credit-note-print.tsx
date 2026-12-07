@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { DocLabel } from "@/components/staff/doc-label";
 import { CREDIT_REASON } from "@/components/staff/labels";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { formatThaiDateTime } from "@/modules/shared/date";
 import { formatSatangTh } from "@/modules/shared/money";
 
@@ -34,13 +34,13 @@ export function CreditNotePrint({ branch, note }: { branch: string; note: Credit
     <div className="space-y-4">
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-stone-500">ออกใบลดหนี้แล้ว — พิมพ์ให้ลูกค้าหรือกลับไปหน้าการเงิน</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => window.print()}>
             พิมพ์ใบลดหนี้
           </Button>
           <Link
             href={`/${branch}/billing`}
-            className="inline-flex h-11 items-center rounded-xl bg-teal px-4 text-sm font-medium text-white"
+            className={buttonVariants()}
           >
             กลับหน้าการเงิน
           </Link>

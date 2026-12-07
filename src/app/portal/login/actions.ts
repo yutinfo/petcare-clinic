@@ -15,7 +15,7 @@ export async function loginOwnerAction(_prev: unknown, formData: FormData) {
     await signIn("owner", { phone, otp, redirectTo: "/portal" });
   } catch (err) {
     if (err instanceof AuthError) {
-      return { error: "รหัส OTP ไม่ถูกต้อง" };
+      return { error: "invalidOtp" as const };
     }
     throw err;
   }
