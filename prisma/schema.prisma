@@ -99,8 +99,21 @@ model User {
   isPlatformRoot Boolean    @default(false) @map("is_platform_root")
   createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz
 
-  memberships  Membership[]
-  ownerProfile Owner?
+  memberships      Membership[]
+  ownerProfile     Owner?
+  mfaRecoveryCodes MfaRecoveryCode[]
+}
+
+/// รหัสกู้คืน MFA (TOTP) แบบใช้ครั้งเดียว ผูกกับบัญชีผู้ใช้ระดับแพลตฟอร์ม
+model MfaRecoveryCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
 }
 
 enum MembershipStatus {

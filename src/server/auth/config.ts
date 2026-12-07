@@ -1,11 +1,12 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
-import { TOTP, Secret } from "otpauth";
 import { prisma } from "@/server/db/prisma";
+import { withTenant } from "@/server/db/tenant-client";
 import { decryptField, encryptField } from "@/server/crypto/field-crypto";
 import { tenantSlugFromHost } from "@/server/tenancy";
 import { loadOwnerClaims, loadStaffClaims } from "./claims";
+import { consumeRecoveryCode, createStaffTotp, isRecoveryCodeFormat } from "./mfa";
 import { verifyOwnerOtp } from "./otp";
 import { STAFF_LOGIN_MAX, authClientIp, consumeAuthRateLimit } from "./rate-limit";
 
@@ -51,21 +52,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!claims) return null;
 
         let encryptedSecret: string | undefined;
+        let usedRecoveryCode = false;
         if (user.mfaEnabledAt) {
-          const token = String(credentials?.totp ?? "");
-          if (!user.mfaSecret || !/^\d{6}$/.test(token)) throw new StaffTotpError();
+          const token = String(credentials?.totp ?? "").trim();
+          if (!user.mfaSecret || !token) throw new StaffTotpError();
 
-          const secret = decryptField(user.mfaSecret);
-          const totp = new TOTP({
-            issuer: "PetCare",
-            label: email,
-            algorithm: "SHA1",
-            digits: 6,
-            period: 30,
-            secret: Secret.fromBase32(secret),
-          });
-          if (totp.validate({ token, window: 1 }) === null) throw new StaffTotpError();
-          if (user.mfaSecret === secret) encryptedSecret = encryptField(secret);
+          if (/^\d{6}$/.test(token)) {
+            const secret = decryptField(user.mfaSecret);
+            const totp = createStaffTotp(email, secret);
+            if (totp.validate({ token, window: 1 }) === null) throw new StaffTotpError();
+            if (user.mfaSecret === secret) encryptedSecret = encryptField(secret);
+          } else if (isRecoveryCodeFormat(token)) {
+            if (!(await consumeRecoveryCode(user.id, token))) throw new StaffTotpError();
+            usedRecoveryCode = true;
+          } else {
+            throw new StaffTotpError();
+          }
         }
 
         // ใช้ค่า MFA ที่ตรวจแล้วเป็นเงื่อนไข เพื่อไม่เขียนทับรหัสที่เพิ่งเปลี่ยน
@@ -80,6 +82,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           data: { lastLoginAt: new Date(), mfaSecret: encryptedSecret },
         });
         if (login.count !== 1) return null;
+
+        if (usedRecoveryCode) {
+          await withTenant(prisma, claims.tenantId, (tx) =>
+            tx.auditLog.create({
+              data: {
+                tenantId: claims.tenantId,
+                branchId: claims.branches[0]?.id ?? null,
+                actorUserId: user.id,
+                actorMemberId: claims.membershipId,
+                action: "mfa.recovery_code_used",
+                entityType: "User",
+                entityId: user.id,
+              },
+            }),
+          );
+        }
 
         return {
           id: user.id,

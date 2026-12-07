@@ -46,7 +46,7 @@ export function LoginForm({
         <Input name="password" type="password" autoComplete="current-password" required defaultValue={demoPassword} />
       </Field>
       <Field label={t("totp")}>
-        <Input name="totp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
+        <Input name="totp" autoComplete="one-time-code" maxLength={16} />
       </Field>
       {state?.error ? <Notice>{t(state.error)}</Notice> : null}
       <Button type="submit" className="h-12 w-full" disabled={pending}>
