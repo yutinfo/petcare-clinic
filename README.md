@@ -33,6 +33,7 @@ npm run dev                   # http://localhost:3000
 
 - หน้าแรก `/` คือเว็บสาธารณะของคลินิก สร้างจากราคาบริการ สินค้า ห้องฝาก และเวลาเปิดในระบบ
 - เจ้าหน้าที่เข้าที่ `/login` บัญชีทดลอง `nune@demo.local` / `demo1234` (ดูบัญชีอื่นในคู่มือ)
+- เจ้าหน้าที่เปิด MFA (แอป Authenticator + รหัสกู้คืน) เองได้ที่ลิงก์ **ความปลอดภัยบัญชี** ในแถบข้าง
 - เจ้าของสัตว์เข้าที่ `/portal/login` เบอร์ทดลอง `0812345678` (dev แสดงรหัส OTP บนหน้าจอ)
 
 **คู่มือการใช้งานพร้อมภาพหน้าจอ:** [docs/manual/README.md](docs/manual/README.md)
@@ -47,6 +48,9 @@ npm run test:int              # integration + RLS กับ Postgres จริ�
 npm run build
 npm run test:e2e              # Playwright (ครั้งแรก: npx playwright install chromium)
 ```
+
+e2e ล็อกอินบัญชีทดลองหลายครั้ง ชนเพดาน 5 ครั้ง/15 นาทีต่อบัญชีได้ ถ้ารันซ้ำติดกันให้ล้างตัวนับก่อน
+`docker compose exec redis sh -c "redis-cli --scan --pattern 'rl:*' | xargs -r redis-cli DEL"`
 
 คำสั่งทั้งหมดและสถานะที่ตรวจแล้วอยู่ที่ [AGENTS.md §5](AGENTS.md)
 
