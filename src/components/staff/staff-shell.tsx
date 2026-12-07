@@ -18,6 +18,7 @@ import {
   Pill,
   Scissors,
   Search,
+  ShieldCheck,
   Stethoscope,
   Syringe,
   Users,
@@ -186,13 +187,37 @@ export function StaffShell({
           </Link>
           <nav className="flex-1 overflow-y-auto px-2 py-2">{renderNav(collapsed)}</nav>
           <div className="shrink-0 border-t border-stone-100 p-2">
-            {collapsed ? null : (
+            {collapsed ? (
+              <Link
+                href={`/${branch}/account/security`}
+                title={t("accountSecurity")}
+                aria-label={t("accountSecurity")}
+                className={cn(
+                  "mb-1 flex h-8 w-full items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-ink",
+                  pathname === `/${branch}/account/security` && "bg-teal-50 text-teal-deep",
+                )}
+              >
+                <ShieldCheck className="h-4 w-4" />
+              </Link>
+            ) : (
               <div className="mb-1 px-2 py-1">
                 <p className="truncate text-sm font-medium text-ink">{displayName}</p>
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-xs text-stone-500">{branchName}</p>
                   {signOut}
                 </div>
+                <Link
+                  href={`/${branch}/account/security`}
+                  className={cn(
+                    "mt-1 inline-flex items-center gap-1.5 text-xs underline-offset-2 hover:underline",
+                    pathname === `/${branch}/account/security`
+                      ? "font-medium text-teal-deep"
+                      : "text-stone-500 hover:text-ink",
+                  )}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {t("accountSecurity")}
+                </Link>
               </div>
             )}
             <button
@@ -284,14 +309,23 @@ export function StaffShell({
                 </button>
               </div>
               <nav className="grid gap-x-2 sm:grid-cols-2">{renderNav(false)}</nav>
-              <div className="mt-3 flex items-center justify-between rounded-xl bg-stone-50 px-3 py-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{displayName}</p>
-                  <p className="truncate text-xs text-stone-500">
-                    {tenantName} · {branchName}
-                  </p>
+              <div className="mt-3 space-y-2 rounded-xl bg-stone-50 px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{displayName}</p>
+                    <p className="truncate text-xs text-stone-500">
+                      {tenantName} · {branchName}
+                    </p>
+                  </div>
+                  {signOut}
                 </div>
-                {signOut}
+                <Link
+                  href={`/${branch}/account/security`}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-deep underline-offset-2 hover:underline"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {t("accountSecurity")}
+                </Link>
               </div>
             </div>
           </div>

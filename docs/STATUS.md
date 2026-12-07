@@ -20,6 +20,16 @@
 
 ## 1. ทำเสร็จแล้ว
 
+### 2026-12-07 — ลงทะเบียน MFA (TOTP) และรหัสกู้คืน
+
+- **สคีมา + migration** `20261207150000_mfa_recovery_codes`: ตาราง `MfaRecoveryCode` (ระดับแพลตฟอร์มเหมือน `User` ไม่มี `tenant_id`) FK cascade + `GRANT` ให้ `app_user`
+- **โมดูล** `src/server/auth/mfa.ts`: QR เป็น SVG สร้างฝั่งเซิร์ฟเวอร์ด้วย `uqr` + รหัสลับให้พิมพ์เองเผื่อสแกนไม่ได้ · secret ระหว่างลงทะเบียนเข้ารหัส AES-256-GCM ผูก `userId` อายุ 10 นาทีในคุกกี้ `httpOnly` (ยังไม่เขียน DB จนยืนยันรหัสถูก) · รหัสกู้คืน 10 ตัว `xxxx-xxxx` (40 บิต) เก็บเฉพาะ SHA-256 ใช้ครั้งเดียวด้วย `updateMany … usedAt: null` กันใช้ซ้ำพร้อมกัน · สร้างใหม่ได้ (ชุดเก่าใช้ไม่ได้ทันที) · เปิด/ปิด/สร้างรหัสใหม่ลองรหัสได้ 5 ครั้ง/15 นาทีต่อผู้ใช้ (`MFA_RATE_LIMITED`) กันคนที่ได้เซสชันไปเดารหัสเพื่อปิด MFA
+- **ล็อกอิน** `config.ts` ช่อง `totp` รับทั้ง TOTP 6 หลักและรหัสกู้คืน และเขียน `AuditLog` `mfa.recovery_code_used` · `login-form.tsx` ช่องกรอกรับตัวอักษรได้
+- **หน้า** `/[branch]/account/security` (ลิงก์ "ความปลอดภัยบัญชี" ในแถบข้าง) แสดงรหัสกู้คืนครั้งเดียวพร้อมดาวน์โหลด `.txt` · AuditLog `mfa.enabled` / `mfa.disabled` / `mfa.recovery_codes_regenerated`
+- **เทส** unit `mfa.test.ts` · int `mfa.int.test.ts` 2 เคส (วงจรครบ + ใช้รหัสกู้คืนพร้อมกันได้ครั้งเดียว, เดาเกิน 5 ครั้งถูกปฏิเสธแม้รหัสถูก — ปิด rate limit แล้วเคสนี้ล้ม) · e2e `e2e/mfa.spec.ts`
+- รันจริง: tsc 0 · eslint 0 · unit 112/112 · int 72/72 · build ผ่าน · e2e 9/9 (รอบแรก controlled-dispense หมดเวลาเพราะ dev server เพิ่งเปิดและ build รันพร้อมกัน รันซ้ำทั้งชุดผ่าน)
+- หลังดึงงานนี้ต้อง `npx prisma migrate deploy` + `npx prisma generate` และรีสตาร์ต dev server
+
 ### 2026-12-07 — SEC-06 จ่ายยาควบคุมต้องมีพยานและผู้สั่งที่มีใบอนุญาต
 
 ผู้ใช้อนุมัติแก้สคีมาผ่านผู้คุมงาน
