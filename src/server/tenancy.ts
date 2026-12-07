@@ -17,7 +17,8 @@ export function tenantSlugFromHost(hostHeader: string | null): string | null {
   return TENANT_SLUG.test(slug) && !RESERVED_SLUGS.has(slug) ? slug : null;
 }
 
-const PUBLIC_FIRST = new Set(["login", "portal", "api"]);
+// "landing" = โฟลเดอร์ภาพใน public/ ของหน้าแรก ถ้าไม่ยกเว้นจะถูกมองเป็นสาขาแล้วเด้งไปหน้าล็อกอิน
+const PUBLIC_FIRST = new Set(["login", "portal", "api", "landing"]);
 
 export function isStaffAppPath(pathname: string): boolean {
   const parts = pathname.split("/").filter(Boolean);

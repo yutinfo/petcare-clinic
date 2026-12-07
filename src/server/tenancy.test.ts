@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { tenantSlugFromHost } from "./tenancy";
+import { isStaffAppPath, tenantSlugFromHost } from "./tenancy";
 
 beforeEach(() => {
   vi.stubEnv("APP_BASE_DOMAIN", "petcare.app");
@@ -36,4 +36,15 @@ it("production ไม่อ่าน DEV_TENANT_SLUG แม้ host เป็น
   vi.stubEnv("NODE_ENV", "production");
   expect(tenantSlugFromHost("localhost:3000")).toBeNull();
   expect(tenantSlugFromHost("127.0.0.1")).toBeNull();
+});
+
+it.each(["/landing/hero.webp", "/login", "/portal/login", "/api/auth/session", "/"])(
+  "ไม่บังคับล็อกอินพนักงานที่ %s",
+  (path) => {
+    expect(isStaffAppPath(path)).toBe(false);
+  },
+);
+
+it("หน้าในสาขายังต้องล็อกอินพนักงาน", () => {
+  expect(isStaffAppPath("/bkk/pharmacy")).toBe(true);
 });

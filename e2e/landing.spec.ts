@@ -19,3 +19,31 @@ test("หน้าแรกแสดงราคาจากแคตตาล�
   await page.getByRole("link", { name: "จองคิวออนไลน์" }).first().click();
   await page.waitForURL(/\/portal\/login/);
 });
+
+test("รูปทุกภาพบนหน้าแรกโหลดได้ ไม่มีรูปแตกหรือ 404", async ({ page }) => {
+  const failedImages: string[] = [];
+  page.on("response", (res) => {
+    if (res.request().resourceType() === "image" && res.status() >= 400) {
+      failedImages.push(`${res.status()} ${res.url()}`);
+    }
+  });
+
+  await page.goto("/");
+  const images = page.locator("img");
+  const count = await images.count();
+  expect(count).toBeGreaterThan(0);
+
+  // รูปที่ lazy-load จะโหลดเมื่อเลื่อนถึง จึงเลื่อนไปทีละภาพก่อนตรวจ
+  for (let i = 0; i < count; i++) {
+    const img = images.nth(i);
+    await img.scrollIntoViewIfNeeded();
+    await expect
+      .poll(
+        () => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0),
+        { message: `รูปที่ ${i + 1} (${await img.getAttribute("src")}) โหลดไม่ได้` },
+      )
+      .toBe(true);
+  }
+
+  expect(failedImages).toEqual([]);
+});
