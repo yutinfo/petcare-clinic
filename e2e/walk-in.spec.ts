@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openNewClientForm } from "./reception";
 
 test("เปิดเคส walk-in ลูกค้าใหม่ได้ในหน้าเดียว", async ({ page }) => {
   const stamp = Date.now().toString().slice(-6);
@@ -16,7 +17,7 @@ test("เปิดเคส walk-in ลูกค้าใหม่ได้ใ�
   await expect(page.getByRole("heading", { name: "ค้นหาแล้วเปิดเคส" })).toBeVisible();
 
   const started = Date.now();
-  await page.getByRole("button", { name: "สร้างลูกค้าใหม่" }).click();
+  await openNewClientForm(page);
   await page.getByLabel("ชื่อเจ้าของ").fill(ownerName);
   await page.getByLabel("เบอร์โทร").fill(phone);
   await page.getByLabel("ชื่อสัตว์").fill(petName);
