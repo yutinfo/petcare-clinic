@@ -1,6 +1,7 @@
 import { insertChargeItem } from "@/modules/billing";
 import { BusinessError, generateCode } from "@/modules/shared";
 import type { AppContext } from "@/server/context";
+import { assertBranchWrite } from "@/server/policy/ability";
 import type { GroomingStatus } from "@prisma/client";
 
 export async function listGroomingQueue(ctx: AppContext) {
@@ -86,7 +87,7 @@ export async function setGroomingStatus(ctx: AppContext, jobId: string, status: 
   return ctx.tx(async (tx) => {
     const job = await tx.groomingJob.findFirst({ where: { id: jobId } });
     if (!job) throw new BusinessError("ไม่พบคิวกรูมมิ่ง");
-    ctx.can("grooming:write", { branchId: job.branchId });
+    assertBranchWrite(ctx, "grooming:write", job.branchId);
     const data: {
       status: GroomingStatus;
       finishedAt?: Date;
@@ -100,7 +101,7 @@ export async function setGroomingStatus(ctx: AppContext, jobId: string, status: 
         where: { tenantId: ctx.tenantId, code: "GROOM-BATH" },
       });
       if (service) {
-        await insertChargeItem(tx, ctx.tenantId, ctx.branchId!, ctx.actor.membershipId, {
+        await insertChargeItem(tx, ctx.tenantId, job.branchId, ctx.actor.membershipId, {
           ownerId: job.ownerId,
           petId: job.petId,
           sourceType: "GROOMING",

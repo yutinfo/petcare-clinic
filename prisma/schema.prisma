@@ -22,8 +22,6 @@ generator client {
 
 datasource db {
   provider   = "postgresql"
-  url        = env("DATABASE_URL")
-  directUrl  = env("MIGRATE_DATABASE_URL")
   extensions = [pgcrypto, pg_trgm, btree_gist]
 }
 
@@ -72,6 +70,8 @@ model Branch {
   taxBranchCode String  @default("00000") @map("tax_branch_code") // "00000" = สำนักงานใหญ่
   openTimeJson  Json?   @map("open_time_json") // เวลาทำการรายวัน
   isActive      Boolean @default(true) @map("is_active")
+  // รหัสพร้อมเพย์ที่รับเงินของสาขา: เบอร์มือถือ 10 หลัก / เลขผู้เสียภาษี 13 หลัก / e-Wallet 15 หลัก
+  promptPayId   String? @map("promptpay_id")
 
   taxProfile TaxProfile?
 

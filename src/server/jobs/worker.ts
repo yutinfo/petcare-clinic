@@ -6,11 +6,8 @@ import { getRedis, outboxQueue, QUEUE_OUTBOX } from "@/server/jobs/queues";
 async function main() {
   const db = createMigratorClient();
   const queue = outboxQueue();
-  await queue.add(
-    "drain",
-    {},
-    { repeat: { every: 5_000 }, jobId: "outbox-drain-repeat" },
-  );
+  // BullMQ 6 เลิกใช้ option `repeat` — scheduler id เดิมทำให้รันซ้ำแล้วไม่สร้างตัวตั้งเวลาซ้อน
+  await queue.upsertJobScheduler("outbox-drain-repeat", { every: 5_000 }, { name: "drain", data: {} });
 
   const worker = new Worker(
     QUEUE_OUTBOX,

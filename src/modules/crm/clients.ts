@@ -1,5 +1,6 @@
 import { BusinessError } from "@/modules/shared";
 import type { AppContext } from "@/server/context";
+import { branchReadFilter, buildAbility } from "@/server/policy/ability";
 
 export async function getOwnerProfile(ctx: AppContext, ownerId: string) {
   ctx.can("patient:read");
@@ -13,10 +14,16 @@ export async function getOwnerProfile(ctx: AppContext, ownerId: string) {
           include: { species: true, alerts: true },
           orderBy: { name: "asc" },
         },
-        invoices: { orderBy: { createdAt: "desc" }, take: 8 },
       },
     });
     if (!owner) throw new BusinessError("ไม่พบลูกค้า");
+    const invoices = buildAbility(ctx.actor).can("billing:read")
+      ? await tx.invoice.findMany({
+          where: { ownerId: owner.id, ...branchReadFilter(ctx.actor) },
+          orderBy: { createdAt: "desc" },
+          take: 8,
+        })
+      : [];
     return {
       id: owner.id,
       code: owner.code,
@@ -33,7 +40,7 @@ export async function getOwnerProfile(ctx: AppContext, ownerId: string) {
         currentWeightKg: p.currentWeightKg?.toString() ?? null,
         alerts: p.alerts.map((a) => ({ type: a.type, severity: a.severity, label: a.label })),
       })),
-      invoices: owner.invoices.map((i) => ({
+      invoices: invoices.map((i) => ({
         id: i.id,
         number: i.number,
         status: i.status,
@@ -46,6 +53,7 @@ export async function getOwnerProfile(ctx: AppContext, ownerId: string) {
 
 export async function getPetProfile(ctx: AppContext, petId: string) {
   ctx.can("patient:read");
+  const branches = branchReadFilter(ctx.actor);
   return ctx.tx(async (tx) => {
     const pet = await tx.pet.findFirst({
       where: { id: petId },
@@ -55,8 +63,12 @@ export async function getPetProfile(ctx: AppContext, petId: string) {
         owner: { include: { phones: true } },
         alerts: true,
         weights: { orderBy: { measuredAt: "desc" }, take: 12 },
-        encounters: { orderBy: { arrivedAt: "desc" }, take: 12 },
-        vaccinations: { orderBy: { administeredAt: "desc" }, take: 8, include: { product: true } },
+        encounters: { where: branches, orderBy: { arrivedAt: "desc" }, take: 12 },
+        vaccinations: {
+          where: branches,
+          orderBy: { administeredAt: "desc" },
+          take: 8,
+        },
       },
     });
     if (!pet) throw new BusinessError("ไม่พบสัตว์");
@@ -89,7 +101,7 @@ export async function getPetProfile(ctx: AppContext, petId: string) {
       })),
       vaccinations: pet.vaccinations.map((v) => ({
         id: v.id,
-        name: v.product?.name ?? v.vaccineName,
+        name: v.vaccineName,
         administeredAt: v.administeredAt.toISOString(),
         nextDueAt: v.nextDueAt?.toISOString() ?? null,
       })),

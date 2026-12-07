@@ -1,101 +1,73 @@
-import IORedis from "ioredis";
+import { randomInt } from "node:crypto";
+import { headers } from "next/headers";
 import { prisma } from "@/server/db/prisma";
+import th from "@/lib/i18n/messages/th.json";
 import {
   OTP_REQUEST_MAX,
   OTP_VERIFY_MAX,
-  RATE_WINDOW_MS,
-  consumeRateLimit,
-  isRateLimited,
-  resetRateLimit,
+  authClientIp,
+  consumeAuthRateLimit,
 } from "./rate-limit";
+import { getAuthRedis } from "./redis";
 
 const TTL_SECONDS = 300;
 const memory = new Map<string, { code: string; exp: number }>();
-let redis: IORedis | undefined;
-
-function key(phone: string) {
-  return `otp:owner:${phone}`;
-}
 
 function digitsOnly(phone: string) {
   return phone.replace(/\D/g, "");
 }
 
-async function getRedis(): Promise<IORedis | null> {
-  if (redis) return redis;
-  const url = process.env.REDIS_URL;
-  if (!url) return null;
-  try {
-    redis = new IORedis(url, { maxRetriesPerRequest: 1, lazyConnect: true });
-    await redis.connect();
-    return redis;
-  } catch {
-    return null;
-  }
-}
-
 export function generateOtp(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(randomInt(0, 1_000_000)).padStart(6, "0");
 }
 
-export async function issueOwnerOtp(phoneRaw: string): Promise<
-  { ok: true; devOtp?: string } | { ok: false; message: string }
-> {
+export function canEchoOwnerOtp(): boolean {
+  return process.env.NODE_ENV === "development" || process.env.OTP_DEV_ECHO === "1";
+}
+
+type OtpIssueError = "invalidPhone" | "otpRateLimited" | "otpUnavailable";
+
+function otpIssueError(error: OtpIssueError) {
+  // route API เดิมยังใช้ข้อความไทย ส่วนฟอร์มแปลจากคีย์ตามภาษาที่เลือก
+  return { ok: false as const, error, message: th.portal[error] };
+}
+
+export async function issueOwnerOtp(phoneRaw: string) {
   const phone = digitsOnly(phoneRaw);
-  if (phone.length < 9) return { ok: false, message: "เบอร์โทรไม่ถูกต้อง" };
-  if (!(await consumeRateLimit(`otp-req:${phone}`, OTP_REQUEST_MAX, RATE_WINDOW_MS))) {
-    return { ok: false, message: "ขอรหัสได้ไม่เกิน 3 ครั้งใน 15 นาที" };
+  if (phone.length < 9) return otpIssueError("invalidPhone");
+  const ip = authClientIp(await headers());
+  if (!(await consumeAuthRateLimit("otp-req", phone, OTP_REQUEST_MAX, ip))) {
+    return otpIssueError("otpRateLimited");
   }
-  if (process.env.NODE_ENV === "production") {
-    return { ok: false, message: "ระบบส่งรหัสยังไม่พร้อม ติดต่อคลินิก" };
-  }
+  if (!canEchoOwnerOtp()) return otpIssueError("otpUnavailable");
+
   const user = await prisma.user.findUnique({ where: { phone } });
-  if (!user || user.status !== "ACTIVE") {
-    return { ok: true };
-  }
+  if (!user || user.status !== "ACTIVE") return { ok: true as const };
+
   const code = generateOtp();
   await storeOwnerOtp(phone, code);
-  return { ok: true, devOtp: code };
+  return { ok: true as const, devOtp: code };
 }
 
 export async function storeOwnerOtp(phone: string, code: string): Promise<void> {
-  const k = key(digitsOnly(phone));
-  const r = await getRedis();
-  if (r) {
-    await r.set(k, code, "EX", TTL_SECONDS);
+  const key = `otp:owner:${digitsOnly(phone)}`;
+  const redis = getAuthRedis();
+  if (redis) {
+    await redis.set(key, code, "EX", TTL_SECONDS);
     return;
   }
-  memory.set(k, { code, exp: Date.now() + TTL_SECONDS * 1000 });
+  memory.set(key, { code, exp: Date.now() + TTL_SECONDS * 1000 });
 }
 
-export async function verifyOwnerOtp(phone: string, code: string): Promise<boolean> {
+export async function verifyOwnerOtp(phone: string, code: string, ip: string): Promise<boolean> {
   const digits = digitsOnly(phone);
-  if (await isRateLimited(`otp-verify:${digits}`, OTP_VERIFY_MAX)) {
-    return false;
-  }
-  const k = key(digits);
-  const r = await getRedis();
-  if (r) {
-    const saved = await r.get(k);
-    if (saved && saved === code) {
-      await r.del(k);
-      await resetRateLimit(`otp-verify:${digits}`);
-      return true;
-    }
-    await consumeRateLimit(`otp-verify:${digits}`, OTP_VERIFY_MAX, RATE_WINDOW_MS);
-    return false;
-  }
-  const saved = memory.get(k);
-  if (!saved || saved.exp < Date.now()) {
-    memory.delete(k);
-    await consumeRateLimit(`otp-verify:${digits}`, OTP_VERIFY_MAX, RATE_WINDOW_MS);
-    return false;
-  }
-  if (saved.code !== code) {
-    await consumeRateLimit(`otp-verify:${digits}`, OTP_VERIFY_MAX, RATE_WINDOW_MS);
-    return false;
-  }
-  memory.delete(k);
-  await resetRateLimit(`otp-verify:${digits}`);
-  return true;
+  if (!(await consumeAuthRateLimit("otp-verify", digits, OTP_VERIFY_MAX, ip))) return false;
+
+  const key = `otp:owner:${digits}`;
+  const redis = getAuthRedis();
+  if (redis) return (await redis.getdel(key)) === code;
+
+  const saved = memory.get(key);
+  memory.delete(key);
+  return saved !== undefined && saved.exp > Date.now() && saved.code === code;
 }

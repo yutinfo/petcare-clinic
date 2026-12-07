@@ -1,52 +1,29 @@
-import IORedis from "ioredis";
+import { isIP } from "node:net";
+import { getAuthRedis } from "./redis";
 
 const memory = new Map<string, { count: number; resetAt: number }>();
-let redis: IORedis | undefined;
-
 export const OTP_REQUEST_MAX = 3;
 export const OTP_VERIFY_MAX = 5;
 export const STAFF_LOGIN_MAX = 5;
+export const AUTH_IP_MAX = 30;
 export const RATE_WINDOW_MS = 15 * 60 * 1000;
+
+const INCREMENT_WITH_TTL = `
+  local count = redis.call('INCR', KEYS[1])
+  if redis.call('PTTL', KEYS[1]) == -1 then
+    redis.call('PEXPIRE', KEYS[1], ARGV[1])
+  end
+  return count
+`;
 
 export function resetRateLimitStoreForTests() {
   memory.clear();
 }
 
-function preferMemoryStore(): boolean {
-  return process.env.NODE_ENV === "test" || !process.env.REDIS_URL;
-}
-
-async function getRedis(): Promise<IORedis | null> {
-  if (preferMemoryStore()) return null;
-  if (redis) return redis;
-  try {
-    redis = new IORedis(process.env.REDIS_URL!, { maxRetriesPerRequest: 1, lazyConnect: true });
-    await redis.connect();
-    return redis;
-  } catch {
-    return null;
-  }
-}
-
-function memoryBucket(key: string, now: number, windowMs: number) {
-  const current = memory.get(key);
-  if (!current || current.resetAt <= now) {
-    const fresh = { count: 0, resetAt: now + windowMs };
-    memory.set(key, fresh);
-    return fresh;
-  }
-  return current;
-}
-
-export async function isRateLimited(key: string, max: number, now = Date.now()): Promise<boolean> {
-  const r = await getRedis();
-  if (r) {
-    const n = Number((await r.get(`rl:${key}`)) ?? 0);
-    return n >= max;
-  }
-  const current = memory.get(key);
-  if (!current || current.resetAt <= now) return false;
-  return current.count >= max;
+export function authClientIp(headers: Headers): string {
+  if (process.env.TRUST_PROXY !== "1") return "unknown";
+  const ip = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return ip && isIP(ip) ? ip : "unknown";
 }
 
 /** คืน true ถ้ายังไม่เกินเพดาน แล้วเพิ่มตัวนับ */
@@ -56,24 +33,25 @@ export async function consumeRateLimit(
   windowMs = RATE_WINDOW_MS,
   now = Date.now(),
 ): Promise<boolean> {
-  const r = await getRedis();
-  if (r) {
-    const n = await r.incr(`rl:${key}`);
-    if (n === 1) await r.pexpire(`rl:${key}`, windowMs);
-    return n <= max;
+  const redis = getAuthRedis();
+  if (redis) {
+    const count = await redis.eval(INCREMENT_WITH_TTL, 1, `rl:${key}`, windowMs);
+    return typeof count === "number" && count <= max;
   }
-  const current = memoryBucket(key, now, windowMs);
-  if (current.count >= max) return false;
-  current.count += 1;
-  memory.set(key, current);
-  return true;
+  const current = memory.get(key);
+  const bucket = current && current.resetAt > now ? current : { count: 0, resetAt: now + windowMs };
+  bucket.count += 1;
+  memory.set(key, bucket);
+  return bucket.count <= max;
 }
 
-export async function resetRateLimit(key: string) {
-  const r = await getRedis();
-  if (r) {
-    await r.del(`rl:${key}`);
-    return;
-  }
-  memory.delete(key);
+export async function consumeAuthRateLimit(
+  scope: "staff-login" | "otp-req" | "otp-verify",
+  identity: string,
+  max: number,
+  ip: string,
+): Promise<boolean> {
+  // ไม่รู้ IP จริง = ทุกคนได้ค่าเดียวกัน ถ้านับรวม คนเดียวยิง 30 ครั้งก็ปิดล็อกอินทั้งคลินิก
+  if (ip !== "unknown" && !(await consumeRateLimit(`auth-ip:${scope}:${ip}`, AUTH_IP_MAX))) return false;
+  return consumeRateLimit(`${scope}:${identity}`, max);
 }

@@ -1,4 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
+import { createPrismaClient } from "../src/server/db/client-factory";
 import {
   PERMISSIONS,
   SYSTEM_ROLE_NAMES,
@@ -7,11 +8,7 @@ import {
 } from "../src/modules/identity/permissions";
 import { seedDemoClinic } from "./seed-demo";
 
-const prisma = new PrismaClient({
-  datasources: {
-    db: { url: process.env.MIGRATE_DATABASE_URL ?? process.env.DATABASE_URL },
-  },
-});
+const prisma = createPrismaClient(process.env.MIGRATE_DATABASE_URL ?? process.env.DATABASE_URL);
 
 const SPECIES: { code: string; nameTh: string; nameEn: string; breeds: { nameTh: string; nameEn: string }[] }[] = [
   {
@@ -107,7 +104,13 @@ async function main() {
     }
   }
 
-  await seedDemoClinic(prisma);
+  // คลินิกเดโมมีบัญชีรหัสผ่านร่วมที่เปิดเผยในเอกสาร — ห้ามสร้างในฐานข้อมูล production
+  // นอก production สร้างให้เสมอ; production ต้องตั้ง SEED_DEMO=1 เอง (เช่นเซิร์ฟเวอร์สาธิตที่แยกฐานข้อมูล)
+  if (process.env.NODE_ENV !== "production" || process.env.SEED_DEMO === "1") {
+    await seedDemoClinic(prisma);
+  } else {
+    console.log("ข้ามคลินิกเดโม (production) — ตั้ง SEED_DEMO=1 ถ้าต้องการจริง");
+  }
 }
 
 main()

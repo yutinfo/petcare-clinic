@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { Stethoscope } from "lucide-react";
+import { notFound } from "next/navigation";
 import { INVOICE_STATUS } from "@/components/staff/labels";
-import { EmptyState, PageHeader, StatusBadge } from "@/components/staff/ui";
+import { PageHeader, Panel, StatusBadge, TableShell } from "@/components/staff/ui";
+import { buttonVariants } from "@/components/ui/button";
 import { getOwnerProfile } from "@/modules/crm";
-import { BusinessError, formatSatangTh, UnauthenticatedError } from "@/modules/shared";
-import { formatThaiDateTime } from "@/modules/shared/date";
-import { getStaffContext } from "@/server/staff-context";
+import { BusinessError, formatSatangTh } from "@/modules/shared";
+import { formatThaiDate } from "@/modules/shared/date";
+import { getStaffContext, loadOrLogin } from "@/server/staff-context";
 
 export default async function OwnerProfilePage({
   params,
@@ -13,69 +15,133 @@ export default async function OwnerProfilePage({
   params: Promise<{ branch: string; ownerId: string }>;
 }) {
   const { branch, ownerId } = await params;
-  try {
-    const ctx = await getStaffContext(branch);
-    const owner = await getOwnerProfile(ctx, ownerId);
-    return (
-      <div className="space-y-5">
-        <PageHeader
-          eyebrow="ทะเบียนลูกค้า"
-          title={owner.name}
-          description={[owner.code, owner.phone, owner.address].filter(Boolean).join(" · ")}
+  const owner = await loadOrLogin(async () => {
+    try {
+      const ctx = await getStaffContext(branch);
+      return await getOwnerProfile(ctx, ownerId);
+    } catch (err) {
+      if (err instanceof BusinessError) notFound();
+      throw err;
+    }
+  });
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="ทะเบียนลูกค้า"
+        title={owner.name}
+        description={[owner.code, owner.phone].filter(Boolean).join(" · ")}
+      >
+        <Link
+          href={`/${branch}/reception?q=${encodeURIComponent(owner.phone ?? owner.name)}`}
+          className={buttonVariants({ variant: "coral" })}
         >
-          <Link
-            href={`/${branch}/reception?q=${encodeURIComponent(owner.phone ?? owner.name)}`}
-            className="inline-flex h-11 items-center rounded-full bg-coral px-5 text-sm font-medium text-white"
-          >
-            เปิดเคสที่เคาน์เตอร์
-          </Link>
-        </PageHeader>
+          <Stethoscope className="h-4 w-4" />
+          เปิดเคส
+        </Link>
+      </PageHeader>
 
-        <section className="grid gap-3 sm:grid-cols-2">
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <Panel title={`สัตว์เลี้ยง · ${owner.pets.length}`} flush>
           {owner.pets.length === 0 ? (
-            <EmptyState title="ยังไม่มีสัตว์ในทะเบียน" />
+            <p className="px-4 py-4 text-sm text-stone-500">ยังไม่มีสัตว์ในทะเบียน</p>
           ) : (
-            owner.pets.map((p) => (
-              <Link key={p.id} href={`/${branch}/pets/${p.id}`} className="clinic-card p-5">
-                <p className="text-xs text-stone-400">{p.code}</p>
-                <h2 className="text-xl font-semibold">{p.name}</h2>
-                <p className="text-sm text-stone-500">
-                  {p.speciesNameTh} · น้ำหนัก {p.currentWeightKg ?? "—"} กก.
-                </p>
-                {p.alerts.length > 0 ? (
-                  <p className="mt-2 text-sm text-rose-700">{p.alerts.map((a) => a.label).join(" · ")}</p>
-                ) : null}
-              </Link>
-            ))
+            <TableShell>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>ชื่อ</th>
+                    <th>ชนิด</th>
+                    <th className="num">น้ำหนัก (กก.)</th>
+                    <th className="hidden md:table-cell">คำเตือน</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {owner.pets.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <Link
+                          href={`/${branch}/pets/${p.id}`}
+                          className="font-medium text-ink hover:text-teal hover:underline"
+                        >
+                          {p.name}
+                        </Link>
+                        <span className="ml-2 text-xs text-stone-400">{p.code}</span>
+                      </td>
+                      <td className="text-stone-600">{p.speciesNameTh}</td>
+                      <td className="num">{p.currentWeightKg ?? "—"}</td>
+                      <td className="hidden md:table-cell">
+                        {p.alerts.length > 0 ? (
+                          <span className="text-xs font-medium text-rose-700">
+                            {p.alerts.map((a) => a.label).join(" · ")}
+                          </span>
+                        ) : (
+                          <span className="text-stone-400">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableShell>
           )}
-        </section>
+        </Panel>
 
-        <section className="clinic-card p-5">
-          <h2 className="font-semibold">ใบเสร็จล่าสุด</h2>
-          {owner.invoices.length === 0 ? (
-            <p className="mt-2 text-sm text-stone-400">ยังไม่มีใบเสร็จ</p>
-          ) : (
-            <ul className="mt-3 space-y-2 text-sm">
-              {owner.invoices.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-3">
-                  <Link href={`/${branch}/pos?invoice=${i.id}`} className="hover:underline">
-                    {i.number}
-                    <span className="ml-2 text-stone-400">{formatThaiDateTime(new Date(i.issuedAt))}</span>
-                  </Link>
-                  <span className="flex items-center gap-2">
-                    <StatusBadge value={i.status} map={INVOICE_STATUS} />
-                    <span className="tabular-nums">{formatSatangTh(i.grandTotalSatang)} บาท</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <div className="min-w-0 space-y-3">
+          <Panel title="ใบเสร็จล่าสุด" flush>
+            {owner.invoices.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-stone-500">ยังไม่มีใบเสร็จ</p>
+            ) : (
+              <TableShell>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>เลขที่</th>
+                      <th>วันที่</th>
+                      <th className="num">ยอด</th>
+                      <th>สถานะ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {owner.invoices.map((i) => (
+                      <tr key={i.id}>
+                        <td className="whitespace-nowrap">
+                          <Link href={`/${branch}/pos?invoice=${i.id}`} className="hover:text-teal hover:underline">
+                            {i.number}
+                          </Link>
+                        </td>
+                        <td className="whitespace-nowrap text-stone-500">{formatThaiDate(new Date(i.issuedAt))}</td>
+                        <td className="num">{formatSatangTh(i.grandTotalSatang)}</td>
+                        <td>
+                          <StatusBadge value={i.status} map={INVOICE_STATUS} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableShell>
+            )}
+          </Panel>
+
+          <Panel title="ข้อมูลติดต่อ">
+            <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+              <dt className="text-stone-500">รหัส</dt>
+              <dd className="text-ink">{owner.code}</dd>
+              <dt className="text-stone-500">เบอร์โทร</dt>
+              <dd className="tabular-nums text-ink">{owner.phone ?? "—"}</dd>
+              <dt className="text-stone-500">อีเมล</dt>
+              <dd className="truncate text-ink">{owner.email ?? "—"}</dd>
+              <dt className="text-stone-500">ที่อยู่</dt>
+              <dd className="text-ink">{owner.address ?? "—"}</dd>
+              {owner.taxId ? (
+                <>
+                  <dt className="text-stone-500">เลขผู้เสียภาษี</dt>
+                  <dd className="tabular-nums text-ink">{owner.taxId}</dd>
+                </>
+              ) : null}
+            </dl>
+          </Panel>
+        </div>
       </div>
-    );
-  } catch (err) {
-    if (err instanceof UnauthenticatedError) redirect("/login");
-    if (err instanceof BusinessError) notFound();
-    throw err;
-  }
+    </div>
+  );
 }

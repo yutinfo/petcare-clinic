@@ -1,12 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { OwnerPetPicker } from "@/components/staff/owner-pet-picker";
 import { CARE_LOG, KENNEL_SIZE, labelOf } from "@/components/staff/labels";
-import { DateTimeField, askToProceed } from "@/components/staff/live";
+import { DateTimeField } from "@/components/staff/live";
 import { EmptyState, Notice } from "@/components/staff/ui";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { formatThaiDateTime } from "@/modules/shared/date";
 import { billNightsAction, boardCheckInAction, boardCheckOutAction, careLogAction } from "./actions";
 
@@ -30,9 +34,15 @@ type Kennel = {
 
 const CARE = ["FEED", "WATER", "WALK", "OBSERVATION"] as const;
 
-export function KennelMap({ branch, kennels }: { branch: string; kennels: Kennel[] }) {
+export function KennelMap({ branch, kennels, canWaiveVaccine }: {
+  branch: string;
+  kennels: Kennel[];
+  canWaiveVaccine: boolean;
+}) {
   const router = useRouter();
+  const t = useTranslations("vaccines");
   const [pending, start] = useTransition();
+  const confirm = useConfirm();
   const [selected, setSelected] = useState<string | null>(null);
   const [petId, setPetId] = useState<string | null>(null);
   const [petLabel, setPetLabel] = useState("");
@@ -41,17 +51,17 @@ export function KennelMap({ branch, kennels }: { branch: string; kennels: Kennel
   const kennel = kennels.find((k) => k.id === selected);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
       {kennels.length === 0 ? (
         <EmptyState title="ยังไม่มีกรงในสาขานี้" hint="ตั้งค่ากรงในข้อมูลสาขาก่อนรับฝาก" />
       ) : (
         <div className="space-y-3">
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-600">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-500">
           <li>ว่าง — ไม่มีสัตว์เข้าพัก</li>
           <li>มีชื่อสัตว์ — กำลังเข้าพัก</li>
           <li>แถบสีด้านบน — สีกรงที่ตั้งไว้ ไม่ใช่สถานะ</li>
         </ul>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
           {kennels.map((k) => (
             <button
               key={k.id}
@@ -63,31 +73,41 @@ export function KennelMap({ branch, kennels }: { branch: string; kennels: Kennel
                 setPetId(null);
                 setPetLabel("");
               }}
-              className={`clinic-card p-4 text-left ${selected === k.id ? "ring-2 ring-sky-400" : ""}`}
-              style={{ borderTop: `6px solid ${k.colorHex ?? "#14b8a6"}` }}
+              className={cn(
+                "clinic-card p-3 text-left",
+                k.stay ? "bg-sky-50/70" : "",
+                selected === k.id ? "ring-2 ring-sky-400" : "",
+              )}
+              style={{ borderTop: `4px solid ${k.colorHex ?? "#14b8a6"}` }}
             >
-              <p className="text-sm text-stone-500">
-                {[k.zone, labelOf(KENNEL_SIZE, k.size)].filter(Boolean).join(" · ")}
-              </p>
-              <p className="font-semibold">{k.name}</p>
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="truncate font-semibold">{k.name}</p>
+                <p className="shrink-0 text-xs text-stone-400">{labelOf(KENNEL_SIZE, k.size)}</p>
+              </div>
+              {k.zone ? <p className="truncate text-xs text-stone-500">{k.zone}</p> : null}
               {k.stay ? (
-                <p className="mt-2 text-sm">
-                  {k.stay.petName} <span className="text-stone-500">{k.stay.ownerName}</span>
+                <p className="mt-1.5 truncate text-sm">
+                  <span className="font-medium">{k.stay.petName}</span>{" "}
+                  <span className="text-stone-500">{k.stay.ownerName}</span>
                 </p>
               ) : (
-                <p className="mt-2 text-sm text-emerald-700">ว่าง</p>
+                <p className="mt-1.5 flex items-center gap-1.5 text-sm text-emerald-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  ว่าง
+                </p>
               )}
             </button>
           ))}
         </div>
         </div>
       )}
-      <aside className="clinic-card space-y-3 p-5">
+      <aside className="clinic-card space-y-3 self-start p-4 lg:sticky lg:top-16">
         {msg ? <Notice>{msg}</Notice> : null}
         {ok ? <Notice tone="ok">{ok}</Notice> : null}
         {!kennel ? <p className="text-sm text-stone-500">เลือกกรงทางซ้ายเพื่อรับฝาก หรือดูแลสัตว์ที่อยู่</p> : null}
         {kennel && !kennel.stay ? (
           <form
+            key={kennel.id}
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
@@ -101,7 +121,7 @@ export function KennelMap({ branch, kennels }: { branch: string; kennels: Kennel
                   petId,
                   kennelResourceId: kennel.id,
                   expectedOutAt: String(data.get("expectedOutAt")),
-                  vaccineVerified: true,
+                  waiveVaccineReason: canWaiveVaccine ? String(data.get("waiveVaccineReason") ?? "") : undefined,
                 });
                 if (!res.ok) setMsg(res.message);
                 else {
@@ -123,6 +143,13 @@ export function KennelMap({ branch, kennels }: { branch: string; kennels: Kennel
               }}
             />
             <DateTimeField name="expectedOutAt" label="กำหนดรับกลับ" defaultTo="tomorrow-evening" />
+            {canWaiveVaccine ? (
+              <label className="grid gap-1 text-sm font-medium">
+                {t("waiveReason")}
+                <Input name="waiveVaccineReason" maxLength={1000} />
+                <span className="font-normal text-stone-600">{t("waiveHint")}</span>
+              </label>
+            ) : null}
             <Button type="submit" disabled={pending || !petId} className="w-full">
               รับฝาก
             </Button>
@@ -180,7 +207,14 @@ export function KennelMap({ branch, kennels }: { branch: string; kennels: Kennel
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  if (!askToProceed(`เช็คเอาท์ ${kennel.stay!.petName} และคิดค่าห้องทั้งหมด?`)) return;
+                  if (
+                    !(await confirm({
+                      title: `เช็คเอาท์ ${kennel.stay!.petName}?`,
+                      body: "ระบบจะคิดค่าห้องทุกคืนที่ยังไม่ได้คิด แล้วปล่อยกรงให้ว่าง",
+                      confirmLabel: "เช็คเอาท์",
+                    }))
+                  )
+                    return;
                   const res = await boardCheckOutAction(branch, kennel.stay!.id);
                   if (!res.ok) setMsg(res.message);
                   else {

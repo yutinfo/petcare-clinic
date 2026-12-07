@@ -10,9 +10,97 @@ beforeAll(async () => {
   h = await getPgHarness();
 });
 
+async function giveValidVaccination(f: Awaited<ReturnType<typeof seedMiniClinic>>) {
+  await h.migrator.vaccination.create({
+    data: {
+      tenantId: f.tenantId,
+      branchId: f.branchId,
+      petId: f.pet.id,
+      vaccineName: "วัคซีนทดสอบ",
+      administeredAt: new Date(),
+      nextDueAt: new Date(`${bangkokBusinessDate()}T00:00:00Z`),
+    },
+  });
+}
+
+describe("ตรวจวัคซีนก่อนรับฝาก", () => {
+  async function boardingSetup() {
+    const f = await seedMiniClinic(h.migrator);
+    const kennel = await h.migrator.resource.create({
+      data: { tenantId: f.tenantId, branchId: f.branchId, type: "KENNEL", code: "K-VAX", name: "กรงทดสอบ" },
+    });
+    const input = {
+      petId: f.pet.id,
+      kennelResourceId: kennel.id,
+      expectedOutAt: `${bangkokBusinessDate(new Date(Date.now() + 86_400_000))}T18:00`,
+    };
+    return { f, input };
+  }
+
+  it("ผู้ไม่มีสิทธิ์ยกเว้นรับฝากไม่ได้แม้ส่งเหตุผลมา", async () => {
+    const { f, input } = await boardingSetup();
+    const ctx = staffContext(h.app, f, ["boarding:checkin"]);
+    const legacyInput = { ...input, vaccineVerified: true };
+    await expect(checkInStay(ctx, legacyInput)).rejects.toMatchObject({ code: "BOARDING_VACCINATION_REQUIRED" });
+    await expect(checkInStay(ctx, { ...input, waiveVaccineReason: "เอกสารกำลังส่งมา" }))
+      .rejects.toMatchObject({ code: "BOARDING_VACCINATION_REQUIRED" });
+    expect(await h.migrator.stay.count({ where: { petId: f.pet.id } })).toBe(0);
+  });
+
+  it("ผู้มีสิทธิ์ต้องระบุเหตุผล และ audit เก็บเหตุผลเมื่อรับฝากแบบยกเว้น", async () => {
+    const { f, input } = await boardingSetup();
+    const ctx = staffContext(h.app, f, ["boarding:checkin", "boarding:waive_vaccine"]);
+    await expect(checkInStay(ctx, { ...input, waiveVaccineReason: "  " }))
+      .rejects.toMatchObject({ code: "BOARDING_VACCINATION_REQUIRED" });
+    const stay = await checkInStay(ctx, { ...input, waiveVaccineReason: "  ตรวจเอกสารภายนอกแล้ว  " });
+    expect(await h.migrator.stay.findUniqueOrThrow({ where: { id: stay.id } })).toMatchObject({
+      vaccineVerifiedAt: null,
+      vaccineVerifiedById: null,
+    });
+    expect(await h.migrator.auditLog.findFirst({ where: { entityId: stay.id } })).toMatchObject({
+      action: "boarding.vaccine_waived",
+      reason: "ตรวจเอกสารภายนอกแล้ว",
+      actorMemberId: f.actorId,
+    });
+  });
+
+  it("วัคซีนถึงกำหนดวันนี้ตามเวลาไทยยังใช้รับฝากได้", async () => {
+    const { f, input } = await boardingSetup();
+    await giveValidVaccination(f);
+    const stay = await checkInStay(staffContext(h.app, f, ["boarding:checkin"]), input);
+    const saved = await h.migrator.stay.findUniqueOrThrow({ where: { id: stay.id } });
+    expect(saved.checkInAt).toBeInstanceOf(Date);
+    expect(saved.vaccineVerifiedAt).toEqual(saved.checkInAt);
+    expect(saved.vaccineVerifiedById).toBe(f.actorId);
+    expect(await h.migrator.auditLog.count({ where: { entityId: stay.id, action: "boarding.vaccine_waived" } })).toBe(0);
+  });
+});
+
 describe("ค่าห้องฝากเลี้ยง", () => {
+  it("รับฝากในกรงคนละสาขากับสาขาที่เปิดอยู่ไม่ได้", async () => {
+    const f = await seedMiniClinic(h.migrator);
+    const otherBranch = await h.migrator.branch.create({
+      data: { tenantId: f.tenantId, code: "CNX", name: "สาขาทดสอบ" },
+    });
+    const kennel = await h.migrator.resource.create({
+      data: {
+        tenantId: f.tenantId, branchId: otherBranch.id, type: "KENNEL", code: "K4", name: "กรง 4",
+      },
+    });
+    const ctx = staffContext(h.app, f, ["boarding:checkin"], [f.branchId, otherBranch.id]);
+    const expectedOut = bangkokBusinessDate(new Date(Date.now() + 3 * 86_400_000));
+
+    await expect(checkInStay(ctx, {
+      petId: f.pet.id,
+      kennelResourceId: kennel.id,
+      expectedOutAt: `${expectedOut}T18:00`,
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await h.migrator.stay.count({ where: { kennelResourceId: kennel.id } })).toBe(0);
+  });
+
   it("คิดค่ารายวันแบบ idempotent — รันซ้ำยอดเท่าเดิม", async () => {
     const f = await seedMiniClinic(h.migrator);
+    await giveValidVaccination(f);
     const ctx = staffContext(h.app, f);
     const kennel = await h.migrator.resource.create({
       data: {
@@ -31,7 +119,6 @@ describe("ค่าห้องฝากเลี้ยง", () => {
       petId: f.pet.id,
       kennelResourceId: kennel.id,
       expectedOutAt: `${expectedOut}T18:00`,
-      vaccineVerified: true,
     });
     await h.migrator.stay.update({
       where: { id: stay.id },
@@ -87,6 +174,7 @@ describe("ค่าห้องฝากเลี้ยง", () => {
 
   it("ไม่มีรายการ BOARD-NIGHT แล้วเช็คอินไม่ได้", async () => {
     const f = await seedMiniClinic(h.migrator);
+    await giveValidVaccination(f);
     const ctx = staffContext(h.app, f);
     await h.migrator.serviceItem.delete({ where: { id: f.board.id } });
     const kennel = await h.migrator.resource.create({
@@ -103,7 +191,6 @@ describe("ค่าห้องฝากเลี้ยง", () => {
         petId: f.pet.id,
         kennelResourceId: kennel.id,
         expectedOutAt: `${bangkokBusinessDate(new Date(Date.now() + 3 * 86_400_000))}T18:00`,
-        vaccineVerified: true,
       }),
     ).rejects.toThrow(/ตั้งค่า/);
   });

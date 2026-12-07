@@ -1,7 +1,10 @@
 import type { Prisma } from "@prisma/client";
 import { insertChargeItem } from "@/modules/billing";
+import { hasValidVaccination } from "@/modules/clinical";
 import { bangkokBusinessDate, BusinessError, generateCode, parseBangkokDateTimeLocal } from "@/modules/shared";
+import { writeAuditLog } from "@/server/audit";
 import type { AppContext } from "@/server/context";
+import { assertBranchWrite, buildAbility } from "@/server/policy/ability";
 
 function addDays(isoDate: string, days: number): string {
   const d = new Date(`${isoDate}T00:00:00+07:00`);
@@ -68,7 +71,7 @@ export async function checkInStay(
     kennelResourceId: string;
     expectedOutAt: string;
     feedingPlan?: string;
-    vaccineVerified?: boolean;
+    waiveVaccineReason?: string;
   },
 ) {
   ctx.can("boarding:checkin");
@@ -81,20 +84,30 @@ export async function checkInStay(
   }
 
   return ctx.tx(async (tx) => {
-    const pet = await tx.pet.findFirst({ where: { id: input.petId }, include: { owner: true } });
+    const pet = await tx.pet.findFirst({ where: { id: input.petId, tenantId: ctx.tenantId }, select: { id: true, ownerId: true } });
     if (!pet) throw new BusinessError("ไม่พบสัตว์");
     const kennel = await tx.resource.findFirst({
       where: { id: input.kennelResourceId, type: "KENNEL" },
       include: { kennelProfile: true },
     });
     if (!kennel) throw new BusinessError("ไม่พบกรง");
-    ctx.can("boarding:checkin", { branchId: kennel.branchId });
+    assertBranchWrite(ctx, "boarding:checkin", kennel.branchId);
 
     const occupied = await tx.stay.findFirst({
       where: { kennelResourceId: kennel.id, status: { in: ["RESERVED", "CHECKED_IN"] } },
     });
     if (occupied && !kennel.kennelProfile?.allowSharing) {
       throw new BusinessError("กรงนี้ไม่ว่าง");
+    }
+
+    const checkInAt = new Date();
+    const vaccineVerified = await hasValidVaccination(tx, pet.id, checkInAt);
+    const waiveReason = input.waiveVaccineReason?.trim();
+    if (!vaccineVerified && (!waiveReason || !buildAbility(ctx.actor).can("boarding:waive_vaccine", kennel))) {
+      throw new BusinessError(
+        "ยังไม่มีประวัติวัคซีนที่ยังไม่หมดอายุ — ต้องให้ผู้มีสิทธิ์ยกเว้นพร้อมเหตุผล",
+        "BOARDING_VACCINATION_REQUIRED",
+      );
     }
 
     const service = kennel.kennelProfile?.dailyRateServiceId
@@ -107,23 +120,32 @@ export async function checkInStay(
     const stay = await tx.stay.create({
       data: {
         tenantId: ctx.tenantId,
-        branchId: ctx.branchId!,
+        branchId: kennel.branchId,
         code: generateCode("ST"),
         type: "BOARDING",
         status: "CHECKED_IN",
         petId: pet.id,
         ownerId: pet.ownerId,
         kennelResourceId: kennel.id,
-        checkInAt: new Date(),
+        checkInAt,
         expectedOutAt,
         feedingPlan: input.feedingPlan ?? null,
         dailyRateServiceId: service.id,
         dailyRateSatang: service.priceSatang,
-        vaccineVerifiedAt: input.vaccineVerified ? new Date() : null,
-        vaccineVerifiedById: input.vaccineVerified ? ctx.actor.membershipId : null,
+        vaccineVerifiedAt: vaccineVerified ? checkInAt : null,
+        vaccineVerifiedById: vaccineVerified ? ctx.actor.membershipId : null,
         checkInById: ctx.actor.membershipId,
       },
     });
+    if (!vaccineVerified) {
+      await writeAuditLog(tx, ctx, {
+        action: "boarding.vaccine_waived",
+        entityType: "Stay",
+        entityId: stay.id,
+        reason: waiveReason,
+        after: { petId: pet.id },
+      });
+    }
     ctx.emit("stay.checked_in", { stayId: stay.id });
     return { id: stay.id, code: stay.code };
   });
@@ -135,7 +157,7 @@ export async function checkOutStay(ctx: AppContext, stayId: string) {
   return ctx.tx(async (tx) => {
     const stay = await tx.stay.findFirst({ where: { id: stayId } });
     if (!stay) throw new BusinessError("ไม่พบการเข้าพัก");
-    ctx.can("boarding:checkout", { branchId: stay.branchId });
+    assertBranchWrite(ctx, "boarding:checkout", stay.branchId);
     if (stay.status !== "CHECKED_IN") throw new BusinessError("เช็คเอาท์ได้เฉพาะสัตว์ที่อยู่กรง");
     const checkOutAt = new Date();
     await tx.stay.update({
@@ -156,7 +178,7 @@ export async function addCareLog(
   return ctx.tx(async (tx) => {
     const stay = await tx.stay.findFirst({ where: { id: input.stayId } });
     if (!stay) throw new BusinessError("ไม่พบการเข้าพัก");
-    ctx.can("boarding:care_log", { branchId: stay.branchId });
+    assertBranchWrite(ctx, "boarding:care_log", stay.branchId);
     const log = await tx.careLog.create({
       data: {
         tenantId: ctx.tenantId,
@@ -178,7 +200,7 @@ async function billStayNightsInTx(
 ) {
   const stay = await tx.stay.findFirst({ where: { id: stayId } });
   if (!stay) throw new BusinessError("ไม่พบการเข้าพัก");
-  ctx.can("billing:charge", { branchId: stay.branchId });
+  assertBranchWrite(ctx, "billing:charge", stay.branchId);
   if (!stay.checkInAt) throw new BusinessError("ยังไม่ได้เช็คอิน");
 
   const checkInDate = bangkokBusinessDate(stay.checkInAt);
@@ -205,7 +227,7 @@ async function billStayNightsInTx(
   const unitPriceSatang = stay.dailyRateSatang ?? service.priceSatang;
 
   for (const date of dates) {
-    await insertChargeItem(tx, ctx.tenantId, ctx.branchId!, ctx.actor.membershipId, {
+    await insertChargeItem(tx, ctx.tenantId, stay.branchId, ctx.actor.membershipId, {
       ownerId: stay.ownerId,
       petId: stay.petId,
       sourceType: "STAY",

@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
-import { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../server/db/client-factory";
 import pg from "pg";
 
 export type PgHarness = {
@@ -53,8 +54,8 @@ async function startPgHarness(): Promise<PgHarness> {
 
   const appUrl = migratorUrl.replace("app_migrator:app_migrator_dev", "app_user:app_user_dev");
 
-  const migrator = new PrismaClient({ datasources: { db: { url: migratorUrl } } });
-  const app = new PrismaClient({ datasources: { db: { url: appUrl } } });
+  const migrator = createPrismaClient(migratorUrl);
+  const app = createPrismaClient(appUrl);
 
   return {
     container,

@@ -1,11 +1,16 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { ENCOUNTER_STATUS, ENCOUNTER_TYPE, PET_SEX, labelOf } from "@/components/staff/labels";
-import { AlertChip, PageHeader, StatusBadge } from "@/components/staff/ui";
+import { AlertChip, PageHeader, Panel, StatusBadge, TableShell } from "@/components/staff/ui";
+import { buttonVariants } from "@/components/ui/button";
 import { getPetProfile } from "@/modules/crm";
-import { BusinessError, UnauthenticatedError } from "@/modules/shared";
+import { listVaccineProducts } from "@/modules/clinical";
+import { bangkokBusinessDate, BusinessError } from "@/modules/shared";
 import { formatThaiDate, formatThaiDateTime } from "@/modules/shared/date";
-import { getStaffContext } from "@/server/staff-context";
+import { getStaffContext, loadOrLogin } from "@/server/staff-context";
+import { buildAbility } from "@/server/policy/ability";
+import { VaccinationForm } from "./vaccination-form";
 
 export default async function PetProfilePage({
   params,
@@ -13,101 +18,164 @@ export default async function PetProfilePage({
   params: Promise<{ branch: string; petId: string }>;
 }) {
   const { branch, petId } = await params;
-  try {
-    const ctx = await getStaffContext(branch);
-    const pet = await getPetProfile(ctx, petId);
-    return (
-      <div className="space-y-5">
-        <PageHeader
-          eyebrow={pet.code}
-          title={pet.name}
-          description={`${pet.speciesNameTh}${pet.breedNameTh ? ` · ${pet.breedNameTh}` : ""} · ${labelOf(PET_SEX, pet.sex)}${pet.isNeutered ? " · ทำหมันแล้ว" : ""}`}
+  const { pet, vaccineProducts } = await loadOrLogin(async () => {
+    try {
+      const ctx = await getStaffContext(branch);
+      const pet = await getPetProfile(ctx, petId);
+      const vaccineProducts = buildAbility(ctx.actor).can("clinical:sign", ctx) ? await listVaccineProducts(ctx) : null;
+      return { pet, vaccineProducts };
+    } catch (err) {
+      if (err instanceof BusinessError) notFound();
+      throw err;
+    }
+  });
+  const t = await getTranslations("vaccines");
+  const format = await getFormatter();
+  const dateLabel = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium", timeZone: "Asia/Bangkok" });
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow={pet.code}
+        title={pet.name}
+        description={`${pet.speciesNameTh}${pet.breedNameTh ? ` · ${pet.breedNameTh}` : ""} · ${labelOf(PET_SEX, pet.sex)}${pet.isNeutered ? " · ทำหมันแล้ว" : ""}`}
+      >
+        <Link
+          href={`/${branch}/reception?q=${encodeURIComponent(pet.name)}`}
+          className={buttonVariants({ variant: "coral" })}
         >
-          <Link
-            href={`/${branch}/reception?q=${encodeURIComponent(pet.name)}`}
-            className="inline-flex h-11 items-center rounded-full bg-coral px-5 text-sm font-medium text-white"
-          >
-            เปิดเคส
-          </Link>
-        </PageHeader>
+          เปิดเคส
+        </Link>
+      </PageHeader>
 
-        <AlertChip labels={pet.alerts.map((a) => a.label)} />
+      <AlertChip labels={pet.alerts.map((a) => a.label)} />
 
-        <div className="grid gap-4 lg:grid-cols-3">
-          <section className="clinic-card p-5">
-            <p className="text-xs text-stone-400">เจ้าของ</p>
-            <Link href={`/${branch}/clients/${pet.owner.id}`} className="text-lg font-semibold hover:underline">
-              {pet.owner.name}
-            </Link>
-            <p className="text-sm text-stone-500">{pet.owner.phone ?? "ไม่มีเบอร์"}</p>
-            <p className="mt-4 text-xs text-stone-400">น้ำหนักล่าสุด</p>
-            <p className="text-2xl font-semibold">{pet.currentWeightKg ?? "—"} กก.</p>
-          </section>
-          <section className="clinic-card p-5 lg:col-span-2">
-            <h2 className="font-semibold">ประวัติน้ำหนัก</h2>
+      <div className="grid gap-3 xl:grid-cols-[18rem_minmax(0,1fr)]">
+        <div className="space-y-3">
+          <Panel>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm xl:grid-cols-1">
+              <div>
+                <dt className="text-xs text-stone-500">เจ้าของ</dt>
+                <dd>
+                  <Link href={`/${branch}/clients/${pet.owner.id}`} className="font-medium text-ink hover:text-teal hover:underline">
+                    {pet.owner.name}
+                  </Link>
+                </dd>
+                <dd className="tabular-nums text-stone-500">{pet.owner.phone ?? "ไม่มีเบอร์"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-stone-500">น้ำหนักล่าสุด</dt>
+                <dd className="text-xl font-semibold tabular-nums">{pet.currentWeightKg ?? "—"} กก.</dd>
+              </div>
+            </dl>
+          </Panel>
+          <Panel title="ประวัติน้ำหนัก" flush>
             {pet.weights.length === 0 ? (
-              <p className="mt-2 text-sm text-stone-400">ยังไม่มีบันทึก</p>
+              <p className="px-4 py-3 text-sm text-stone-400">ยังไม่มีบันทึก</p>
             ) : (
-              <ul className="mt-3 grid gap-2 sm:grid-cols-2 text-sm">
-                {pet.weights.map((w) => (
-                  <li key={w.measuredAt} className="flex justify-between rounded-xl bg-cream px-3 py-2">
-                    <span>{formatThaiDate(new Date(w.measuredAt))}</span>
-                    <span className="font-medium">{w.weightKg} กก.</span>
-                  </li>
-                ))}
-              </ul>
+              <table className="data-table">
+                <tbody>
+                  {pet.weights.map((w) => (
+                    <tr key={w.measuredAt}>
+                      <td className="text-stone-600">{formatThaiDate(new Date(w.measuredAt))}</td>
+                      <td className="num font-medium">{w.weightKg} กก.</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
-          </section>
+          </Panel>
         </div>
 
-        <section className="clinic-card p-5">
-          <h2 className="font-semibold">วัคซีน</h2>
-          {pet.vaccinations.length === 0 ? (
-            <p className="mt-2 text-sm text-stone-400">ยังไม่มีบันทึกวัคซีน</p>
-          ) : (
-            <ul className="mt-3 space-y-2 text-sm">
-              {pet.vaccinations.map((v) => (
-                <li key={v.id} className="flex flex-wrap justify-between gap-2">
-                  <span>{v.name}</span>
-                  <span className="text-stone-500">
-                    {formatThaiDate(new Date(v.administeredAt))}
-                    {v.nextDueAt ? ` · นัดถัดไป ${formatThaiDate(new Date(v.nextDueAt))}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <div className="min-w-0 space-y-3">
+          <Panel
+            title={t("history")}
+            actions={
+              vaccineProducts ? (
+                <VaccinationForm
+                  branch={branch}
+                  petId={pet.id}
+                  products={vaccineProducts}
+                  defaultDueDate={new Date(Date.parse(`${bangkokBusinessDate()}T00:00:00Z`) + 365 * 86_400_000).toISOString().slice(0, 10)}
+                />
+              ) : null
+            }
+            flush
+          >
+            {pet.vaccinations.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-stone-500">{t("emptyHistory")}</p>
+            ) : (
+              <TableShell>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>{t("colVaccine")}</th>
+                      <th className="num">วันที่ฉีด</th>
+                      <th className="num">{t("colDue")}</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pet.vaccinations.map((v) => (
+                      <tr key={v.id}>
+                        <td className="min-w-36 font-medium">{v.name}</td>
+                        <td className="num text-stone-600">{dateLabel(v.administeredAt)}</td>
+                        <td className="num text-stone-600">{v.nextDueAt ? dateLabel(v.nextDueAt) : "—"}</td>
+                        <td className="text-right">
+                          <Link
+                            href={`/${branch}/pets/${pet.id}/vaccinations/${v.id}`}
+                            className="whitespace-nowrap text-sm text-teal-800 hover:underline"
+                          >
+                            {t("printCertificate")}
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableShell>
+            )}
+          </Panel>
 
-        <section className="clinic-card p-5">
-          <h2 className="font-semibold">เคสย้อนหลัง</h2>
-          {pet.encounters.length === 0 ? (
-            <p className="mt-2 text-sm text-stone-400">ยังไม่เคยมาตรวจ</p>
-          ) : (
-            <ul className="mt-3 space-y-2">
-              {pet.encounters.map((e) => (
-                <li key={e.id}>
-                  <Link href={`/${branch}/encounters/${e.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl px-2 py-2 hover:bg-cream">
-                    <span>
-                      <span className="font-medium">{e.number}</span>
-                      <span className="ml-2 text-sm text-stone-500">{e.chiefComplaint ?? "—"}</span>
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <StatusBadge value={e.type} map={ENCOUNTER_TYPE} />
-                      <StatusBadge value={e.status} map={ENCOUNTER_STATUS} />
-                      <span className="text-xs text-stone-400">{formatThaiDateTime(new Date(e.arrivedAt))}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          <Panel title="เคสย้อนหลัง" flush>
+            {pet.encounters.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-stone-400">ยังไม่เคยมาตรวจ</p>
+            ) : (
+              <TableShell>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>เลขเคส</th>
+                      <th>อาการที่มา</th>
+                      <th>ประเภท</th>
+                      <th>สถานะ</th>
+                      <th className="num">มาเมื่อ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pet.encounters.map((e) => (
+                      <tr key={e.id}>
+                        <td className="whitespace-nowrap">
+                          <Link href={`/${branch}/encounters/${e.id}`} className="font-medium text-ink hover:text-teal hover:underline">
+                            {e.number}
+                          </Link>
+                        </td>
+                        <td className="max-w-sm truncate text-stone-600">{e.chiefComplaint ?? "—"}</td>
+                        <td>
+                          <StatusBadge value={e.type} map={ENCOUNTER_TYPE} />
+                        </td>
+                        <td>
+                          <StatusBadge value={e.status} map={ENCOUNTER_STATUS} />
+                        </td>
+                        <td className="num text-stone-500">{formatThaiDateTime(new Date(e.arrivedAt))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableShell>
+            )}
+          </Panel>
+        </div>
       </div>
-    );
-  } catch (err) {
-    if (err instanceof UnauthenticatedError) redirect("/login");
-    if (err instanceof BusinessError) notFound();
-    throw err;
-  }
+    </div>
+  );
 }

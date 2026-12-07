@@ -29,7 +29,7 @@ Git remote: https://github.com/yutinfo/petcare-clinic.git
 สิ่งที่มีอยู่จริง:
 
 ```
-package.json / src/                       โครง Next.js 15 + โดเมน modules/server
+package.json / src/                       โครง Next.js 16 + โดเมน modules/server
 docker-compose.yml                        postgres 16 + redis + minio + mailhog
 prisma/schema.prisma                      80+ ตาราง
 prisma/migrations/20260917120000_init     สคีมา
@@ -48,12 +48,12 @@ docs/STATUS.md                            สถานะงานล่าส�
 
 | ส่วน | ที่เลือก |
 | --- | --- |
-| Framework | Next.js 15 App Router + React 19 + TypeScript strict |
-| ORM / DB | Prisma 6 + PostgreSQL 16 (RLS, `btree_gist`, `pg_trgm`, `pgcrypto`) |
+| Framework | Next.js 16 App Router + React 19 + TypeScript 6 strict (ตรึง `~6.0` เพราะ typescript-eslint ยังรับไม่ถึง 6.1) |
+| ORM / DB | Prisma 7 + `@prisma/adapter-pg` + PostgreSQL 16 (RLS, `btree_gist`, `pg_trgm`, `pgcrypto`) |
 | UI | Tailwind + shadcn/ui + TanStack Table |
 | Validation | zod (schema เดียวใช้ทั้ง client และ server) |
 | Auth | Auth.js v5 — พนักงานใช้รหัสผ่าน+TOTP, เจ้าของสัตว์ใช้ OTP เบอร์โทร |
-| Queue | BullMQ + Redis |
+| Queue | BullMQ 6 + Redis (งานวนใช้ `upsertJobScheduler` ไม่ใช่ `repeat`) |
 | Files | S3-compatible (R2/MinIO) + presigned URL |
 | Test | Vitest, Playwright, testcontainers (DB จริงสำหรับเทส RLS) |
 
@@ -127,7 +127,7 @@ npm run test:int             # integration + RLS กับ Postgres จริง
 npm run test:e2e             # Playwright walk-in (ต้องมี Docker + seed + dev server)
 npm run build
 npm run db:check-rls         # v_rls_coverage_gaps ต้องว่าง
-npm run dev                  # http://localhost:3000 — nune@demo.local / demo1234
+npm run dev                  # http://localhost:3000 — nune@demo.local / demo1234 (พอร์ตชนให้ใช้ npx next dev -p 3010 และตั้ง AUTH_URL ให้ตรง)
 ```
 
 > บน Windows/PowerShell ใช้ `$env:DATABASE_URL="..."` แยกบรรทัดก่อน แล้วค่อยเรียก `npx`
@@ -152,6 +152,22 @@ npm run dev                  # http://localhost:3000 — nune@demo.local / demo1
 
 **รันเทสไฟล์เดียว:** `npx vitest run path/to/file.test.ts`
 **รันเทสเดียว:** `npx vitest run -t "ชื่อเทส"`
+
+**ข้อควรรู้หลังอัปเกรด ธ.ค. 2026 (Next 16 / Prisma 7):**
+- URL ฐานข้อมูลอยู่ใน `prisma.config.ts` (โหลด `.env` เองผ่าน `dotenv/config`) ไม่ใช่ใน `schema.prisma` · seed ตั้งค่าในไฟล์เดียวกัน
+- สร้าง PrismaClient ผ่าน `createPrismaClient(url)` ใน `src/server/db/client-factory.ts` เท่านั้น (Prisma 7 ต้องมี driver adapter และไม่มี option `datasources` แล้ว)
+- ไม่มี postinstall: หลัง `npm install` ให้รัน `npx prisma generate`
+- Middleware เปลี่ยนชื่อเป็น `src/proxy.ts` (`export async function proxy`) — CSP แบบ nonce ต่อคำขอสร้างที่นี่ ห้ามใส่ inline script ที่ไม่มี nonce
+- React Compiler lint: ห้ามสร้าง JSX ใน try/catch — หน้า server ที่ต้องเด้งไป login ใช้ `loadOrLogin(() => ...)` จาก `@/server/staff-context`
+- Server action รับอาร์กิวเมนต์จาก client ได้ทุกรูป: ตรวจด้วย `parseActionInput(schema, raw)` จาก `@/lib/action-input` ก่อนส่งเข้า module
+- CSV ทุกไฟล์สร้างผ่าน `toCsvText` / `csvCell` ใน `@/lib/csv` (กัน formula injection)
+- config ของ Vitest เป็น `vitest.config.mts` / `vitest.int.config.mts`
+- ESLint ตรึง 9.x เพราะ eslint-plugin-react/import ยังไม่รองรับ 10
+
+**กติกา UI (ธ.ค. 2026 — สเปกเต็มที่ `.team/ui/00-design-spec.md`)**
+- เนื้อหาเต็มความกว้าง ไม่ครอบด้วย `max-w-*` ยกเว้นเอกสารพิมพ์ (ใบเสร็จ ใบรับรอง ฉลากยา) · รายการหลายแถวใช้ `table.data-table` ใน `Panel flush`/`TableShell` ตัวเลขใส่ `.num`
+- ฟอร์มสร้าง/แก้/ลบเปิดใน `Dialog` จาก `@/components/ui/dialog` · ยืนยันก่อนทำรายการใช้ `useConfirm()` ห้ามใช้ `window.confirm`
+- หัวหน้าใช้ `PageHeader` ปุ่มหลักวางในหัวหน้า ตัวเลขสรุปใช้ `StatTile`
 
 **อย่าใส่ SQL เสริมไว้ใต้ `prisma/migrations/<ชื่อ>/` โดยไม่มี `migration.sql`** — Prisma จะถือทุกโฟลเดอร์เป็น migration
 
@@ -355,3 +371,21 @@ git diff -U0 | grep -nE '^\+.*(console\.log|TODO|FIXME|as any|as unknown as|@ts-
 > ส่วน `typecheck` / `test` ไม่รู้จัก slop ที่เหลือทั้งหมดเป็นความรับผิดชอบของคนเขียน
 > เจอ slop ของคนก่อนหน้า (รวมถึงของ AI ตัวก่อน) ให้บันทึกไฟล์+บรรทัดไว้ใน STATUS §2
 > **อย่าตามไปแก้ทันทีระหว่างทำงานอื่น** — ดิฟที่ปนกันตรวจไม่ได้
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

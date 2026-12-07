@@ -19,3 +19,4 @@ export { CREDIT_REASON_CODES, quoteCreditNote, type CreditQuote } from "./credit
 export { addPosLine, checkoutOwner } from "./pos";
 export { closeCashierShift, findOpenCashierShift, openCashierShift, type ShiftView } from "./shift";
 
+export { getBranchPromptPayId } from "./payment-settings";

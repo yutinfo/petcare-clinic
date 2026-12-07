@@ -4,6 +4,7 @@ import { consumeFefo } from "@/modules/inventory";
 import { BusinessError } from "@/modules/shared";
 import { writeAuditLog } from "@/server/audit";
 import type { AppContext } from "@/server/context";
+import { assertBranchWrite } from "@/server/policy/ability";
 
 export async function dispensePrescription(
   ctx: AppContext,
@@ -18,7 +19,8 @@ export async function dispensePrescription(
       include: { product: true, pet: true, dispenses: true, encounter: true },
     });
     if (!rx) throw new BusinessError("ไม่พบใบสั่งยา");
-    ctx.can("pharmacy:dispense", { branchId: rx.branchId });
+    assertBranchWrite(ctx, "pharmacy:dispense", rx.branchId);
+    if (rx.encounter) assertBranchWrite(ctx, "pharmacy:dispense", rx.encounter.branchId);
     if (!["ACTIVE", "PARTIALLY_DISPENSED"].includes(rx.status)) {
       throw new BusinessError("ใบสั่งยานี้จ่ายไม่ได้แล้ว");
     }
@@ -32,7 +34,7 @@ export async function dispensePrescription(
     const dispense = await tx.dispense.create({
       data: {
         tenantId: ctx.tenantId,
-        branchId: ctx.branchId!,
+        branchId: rx.branchId,
         prescriptionId: rx.id,
         productId: rx.productId,
         qtyBase: qty,
@@ -42,7 +44,7 @@ export async function dispensePrescription(
 
     const lots = await consumeFefo(tx, {
       tenantId: ctx.tenantId,
-      branchId: ctx.branchId!,
+      branchId: rx.branchId,
       productId: rx.productId,
       qtyBase: qty,
       type: "DISPENSE",
@@ -52,7 +54,7 @@ export async function dispensePrescription(
       performedById: ctx.actor.membershipId ?? ctx.actor.userId,
     });
 
-    await insertChargeItem(tx, ctx.tenantId, ctx.branchId!, ctx.actor.membershipId, {
+    await insertChargeItem(tx, ctx.tenantId, rx.branchId, ctx.actor.membershipId, {
       ownerId: rx.pet.ownerId,
       petId: rx.petId,
       sourceType: "ENCOUNTER",

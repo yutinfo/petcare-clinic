@@ -9,6 +9,7 @@ export function staffContext(
   db: PrismaClient,
   seed: { tenantId: string; branchId: string; actorId: string },
   permissions: readonly string[] = ALL_PERMS,
+  branchIds: readonly string[] = [seed.branchId],
 ): AppContext {
   const actor: Actor = {
     userId: seed.actorId,
@@ -16,7 +17,7 @@ export function staffContext(
     displayName: "พนักงานทดสอบ",
     kind: "staff",
     permissions: new Set(permissions),
-    branchIds: new Set([seed.branchId]),
+    branchIds: new Set(branchIds),
   };
   return createAppContext({
     db,

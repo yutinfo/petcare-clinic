@@ -8,20 +8,67 @@
     "goTo": "Go to",
     "menu": "Menu",
     "branchFallback": "Branch",
-    "clinicFallback": "Clinic"
+    "clinicFallback": "Clinic",
+    "collapseMenu": "Collapse menu",
+    "expandMenu": "Expand menu",
+    "searchPlaceholder": "Search client, phone or pet",
+    "searchLabel": "Search clients"
   },
   "nav": {
-    "home": { "label": "Home", "hint": "Today at a glance" },
-    "reception": { "label": "Reception", "hint": "Open a walk-in visit" },
-    "queue": { "label": "Queue", "hint": "Exam room status" },
-    "appointments": { "label": "Appointments", "hint": "Today's calendar" },
-    "clients": { "label": "Clients", "hint": "Owner records" },
-    "pharmacy": { "label": "Pharmacy", "hint": "FEFO dispensing" },
-    "inventory": { "label": "Inventory", "hint": "Stock and receipts" },
-    "pos": { "label": "Counter sale", "hint": "Charge and invoice" },
-    "billing": { "label": "Billing", "hint": "Cash shift and credit notes" },
-    "boarding": { "label": "Boarding", "hint": "Kennel map" },
-    "grooming": { "label": "Grooming", "hint": "Groomer queue" }
+    "vaccines": {
+      "label": "Vaccines",
+      "hint": "Follow up on vaccinations"
+    },
+    "home": {
+      "label": "Home",
+      "hint": "Today at a glance"
+    },
+    "reception": {
+      "label": "Reception",
+      "hint": "Open a walk-in visit"
+    },
+    "queue": {
+      "label": "Queue",
+      "hint": "Exam room status"
+    },
+    "appointments": {
+      "label": "Appointments",
+      "hint": "Today's calendar"
+    },
+    "clients": {
+      "label": "Clients",
+      "hint": "Owner records"
+    },
+    "pharmacy": {
+      "label": "Pharmacy",
+      "hint": "FEFO dispensing"
+    },
+    "inventory": {
+      "label": "Inventory",
+      "hint": "Stock and receipts"
+    },
+    "pos": {
+      "label": "Counter sale",
+      "hint": "Charge and invoice"
+    },
+    "billing": {
+      "label": "Billing",
+      "hint": "Cash shift and credit notes"
+    },
+    "boarding": {
+      "label": "Boarding",
+      "hint": "Kennel map"
+    },
+    "grooming": {
+      "label": "Grooming",
+      "hint": "Groomer queue"
+    },
+    "groups": {
+      "front": "Front desk",
+      "care": "Care & pharmacy",
+      "money": "Billing",
+      "services": "Services"
+    }
   },
   "login": {
     "headlineBefore": "A veterinary hospital that is",
@@ -40,9 +87,13 @@
     "hint": "Use the email the clinic gave you",
     "email": "Email",
     "password": "Password",
+    "totp": "6-digit code from your authenticator app (if enabled)",
+    "credentialsRequired": "Enter your email and password.",
+    "invalidCredentials": "The email or password is incorrect, or sign-in is temporarily unavailable.",
+    "totpRequired": "Enter the current 6-digit code from your authenticator app.",
     "pending": "Signing in…",
     "submit": "Sign in",
-    "demoHint": "Demo clinic — pick an account, password demo1234",
+    "demoHint": "Demo clinic — choose an account",
     "demoNune": "Nune · reception",
     "demoEk": "Ek · veterinarian",
     "demoJo": "Jo · pharmacy",
@@ -84,7 +135,14 @@
     "billingEyebrow": "Payment",
     "oneBill": "One combined bill",
     "oneBillHint": "Open charges from the exam room, pharmacy, boarding, and retail",
-    "goPos": "Go to the counter"
+    "goPos": "Go to the counter",
+    "colCase": "Case",
+    "colPet": "Pet",
+    "colOwner": "Owner",
+    "colComplaint": "Complaint",
+    "colStatus": "Status",
+    "colWait": "Waiting",
+    "newWalkIn": "New case"
   },
   "reception": {
     "eyebrow": "Reception",
@@ -169,6 +227,85 @@
       "VOID": "Void"
     }
   },
+  "vaccines": {
+    "history": "Vaccinations",
+    "emptyHistory": "No vaccinations recorded yet",
+    "record": "Record vaccination",
+    "stockProduct": "Vaccine from stock",
+    "customVaccine": "Enter a vaccine outside stock",
+    "vaccineName": "Vaccine name",
+    "nextDueDate": "Next due date",
+    "vaccineTypeOptional": "Vaccine type (optional)",
+    "nextDueValue": "Next due {date}",
+    "saving": "Saving",
+    "save": "Save",
+    "saved": "Vaccination recorded",
+    "printCertificate": "Print certificate",
+    "issueCertificate": "Issue certificate",
+    "issuing": "Issuing certificate",
+    "issueUnavailable": "Ask an authorized staff member at the administering branch to issue the certificate",
+    "backToPet": "Back to pet profile",
+    "dueTitle": "Vaccinations due",
+    "dueDescription": "Contact owners to book their pets’ next vaccinations",
+    "filters": {
+      "7": "7 days",
+      "30": "30 days",
+      "overdue": "Overdue"
+    },
+    "emptyDue": "No vaccinations due in this period",
+    "noPhone": "No phone number",
+    "dueToday": "Due today",
+    "daysLeft": "{days, plural, one {# day left} other {# days left}}",
+    "overdueDays": "{days, plural, one {# day overdue} other {# days overdue}}",
+    "waiveReason": "Vaccination waiver reason",
+    "waiveHint": "Enter a reason when admitting a pet without a valid vaccination",
+    "invalidCheckIn": "Check the boarding details and try again",
+    "boardingRequired": "This pet has no valid vaccination on record. An authorized staff member must provide a waiver reason.",
+    "errors": {
+      "FORBIDDEN": "You do not have permission to perform this action",
+      "UNAUTHENTICATED": "Sign in to continue",
+      "VACCINATION_INVALID_INPUT": "Check the vaccine name and due date and try again",
+      "VACCINATION_FUTURE_DATE": "The vaccination date is in the future",
+      "VACCINATION_DUE_BEFORE_ADMINISTERED": "The next due date must be on or after the vaccination date",
+      "VACCINATION_DUPLICATE_REQUEST": "This vaccination request has already been used",
+      "VACCINATION_PET_NOT_FOUND": "This pet was not found in the clinic",
+      "VACCINATION_ENCOUNTER_NOT_FOUND": "This pet’s visit was not found at this branch",
+      "VACCINATION_PRODUCT_NOT_FOUND": "No active vaccine product was found",
+      "VACCINATION_INVALID_PRICE": "The vaccine price is negative. Check the catalog price.",
+      "VACCINATION_NOT_FOUND": "The vaccination record was not found at this branch",
+      "STOCK_INSUFFICIENT": "There is not enough vaccine available. Check stock and try again.",
+      "generic": "Could not complete the vaccination action"
+    },
+    "colPet": "Pet",
+    "colVaccine": "Vaccine",
+    "colOwner": "Owner",
+    "colPhone": "Phone",
+    "colDue": "Due",
+    "colStatus": "Days left"
+  },
+  "vaccinationCertificate": {
+    "title": "Vaccination certificate",
+    "number": "Certificate number",
+    "clinic": "Clinic",
+    "branch": "Branch",
+    "owner": "Owner",
+    "pet": "Pet name",
+    "species": "Species",
+    "breed": "Breed",
+    "sex": "Sex",
+    "sexMALE": "Male",
+    "sexFEMALE": "Female",
+    "sexUNKNOWN": "Unspecified",
+    "birthDate": "Date of birth",
+    "microchip": "Microchip number",
+    "vaccine": "Vaccine",
+    "lot": "Vaccine lot",
+    "expiry": "Vaccine expiry date",
+    "administeredDate": "Date administered",
+    "nextDueDate": "Next due date",
+    "administeredBy": "Administered by",
+    "licenseNo": "License number"
+  },
   "invoice": {
     "original": "Original",
     "fullTax": "Tax invoice / receipt",
@@ -209,6 +346,10 @@
     "demoHint": "Demo clinic: phone 0812345678, then send the code",
     "devOtp": "Demo code: {code}",
     "otpSent": "If this number is on file, the code has been sent",
+    "invalidPhone": "Enter a valid phone number.",
+    "otpRateLimited": "You can request up to 3 codes per phone number in 15 minutes. If you have reached the limit, try again later.",
+    "otpUnavailable": "We cannot send a code right now. Contact the clinic.",
+    "invalidOtp": "The code is incorrect or has expired. Request a new code and try again.",
     "staffPrompt": "Clinic staff?",
     "staffLink": "Sign in with email",
     "signOut": "Sign out",
@@ -237,5 +378,78 @@
     "noReceipts": "No receipts yet",
     "baht": "THB {amount}",
     "staffEntry": "Clinic staff"
+  },
+  "stockAlerts": {
+    "eyebrow": "Inventory",
+    "title": "Stock alerts",
+    "description": "Track items at or below reorder point and lots expiring within 60 days",
+    "backToInventory": "Back to inventory",
+    "forbiddenTitle": "Stock alerts",
+    "forbiddenHint": "Sign in with an account that has inventory access.",
+    "lowStockTitle": "Low stock",
+    "lowStockCount": "{count} items",
+    "lowStockEmptyTitle": "No items below reorder point",
+    "lowStockEmptyHint": "All tracked products currently have sufficient stock",
+    "colCode": "Code",
+    "colName": "Name",
+    "colOnHand": "On hand",
+    "colReorderPoint": "Reorder point",
+    "colSuggestedOrder": "Suggested order",
+    "colStatus": "Status",
+    "badgeOut": "Out",
+    "badgeLow": "Low",
+    "expiringTitle": "Expiring soon",
+    "expiringCount": "{count} lots",
+    "expiringEmptyTitle": "No lots expiring soon",
+    "expiringEmptyHint": "No active stock lots are expired or expiring within 60 days",
+    "colLot": "Lot",
+    "colProduct": "Product",
+    "colExpiryDate": "Expiry date",
+    "colDaysLeft": "Time left",
+    "daysLeft": "{days} days",
+    "expiresToday": "Expires today",
+    "expiredDaysAgo": "{days} days ago",
+    "bandExpired": "Expired",
+    "bandWithin30": "Within 30 days",
+    "bandWithin60": "Within 60 days"
+  },
+  "promptpay": {
+    "title": "PromptPay QR",
+    "amountBaht": "THB {amount}",
+    "accountLabel": "PromptPay {masked}",
+    "qrAlt": "PromptPay QR for THB {amount}",
+    "instruction": "Scan with a banking app for the exact amount — verify payment before confirming",
+    "confirmPaid": "Payment received — confirm",
+    "cancel": "Cancel",
+    "notConfiguredNote": "PromptPay ID is not configured for this branch, so no amount QR is shown"
+  },
+  "salesTax": {
+    "eyebrow": "Finance · Reports",
+    "title": "Sales tax report",
+    "description": "Tax invoices issued in the month, including voided ones (zero) and credit notes (negative), for the monthly VAT return (P.P.30)",
+    "forbidden": "Requires the financial report permission — sign in as a manager",
+    "month": "Tax month",
+    "show": "Show",
+    "downloadCsv": "Download CSV for the accountant",
+    "notVatRegistered": "This branch is not set up as VAT-registered — check with your accountant before using this report",
+    "totals": {
+      "base": "Taxable amount",
+      "vat": "Output VAT",
+      "exempt": "Exempt amount",
+      "total": "Grand total"
+    },
+    "counts": "{invoices} invoices ({voids} voided) · {creditNotes} credit notes",
+    "emptyTitle": "No tax invoices this month",
+    "emptyHint": "Pick another month, or issue a bill from the POS",
+    "col": {
+      "date": "Date",
+      "number": "Document no.",
+      "buyer": "Buyer",
+      "base": "Amount",
+      "vat": "VAT",
+      "total": "Total"
+    },
+    "voided": "Voided",
+    "creditFor": "Credit for {number}"
   }
 }

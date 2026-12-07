@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { LocaleSwitch } from "./locale-switch";
 import {
@@ -12,17 +12,22 @@ import {
   LayoutGrid,
   Menu,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   PawPrint,
   Pill,
   Scissors,
+  Search,
   Stethoscope,
+  Syringe,
   Users,
   Warehouse,
   X,
 } from "lucide-react";
 import { ClinicMark } from "@/components/brand/logo";
+import { ConfirmProvider } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { STAFF_NAV, TONE_CLASS } from "./nav";
+import { NAV_GROUPS, STAFF_NAV, TONE_CLASS } from "./nav";
 
 const ICONS = {
   home: PawPrint,
@@ -30,6 +35,7 @@ const ICONS = {
   queue: LayoutGrid,
   appointments: CalendarDays,
   clients: Users,
+  vaccines: Syringe,
   pharmacy: Pill,
   inventory: Package,
   pos: Banknote,
@@ -39,6 +45,25 @@ const ICONS = {
 } as const;
 
 const DOCK = ["reception", "queue", "pos", "pharmacy"] as const;
+
+// สถานะย่อเมนูเก็บใน localStorage อ่านผ่าน useSyncExternalStore ให้ server render เป็นแบบขยายเสมอ
+const COLLAPSE_KEY = "petcare.navCollapsed";
+const collapseListeners = new Set<() => void>();
+function subscribeCollapse(fn: () => void) {
+  collapseListeners.add(fn);
+  window.addEventListener("storage", fn);
+  return () => {
+    collapseListeners.delete(fn);
+    window.removeEventListener("storage", fn);
+  };
+}
+function readCollapse() {
+  return window.localStorage.getItem(COLLAPSE_KEY) === "1";
+}
+function writeCollapse(value: boolean) {
+  window.localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
+  collapseListeners.forEach((fn) => fn());
+}
 
 export function StaffShell({
   branch,
@@ -56,11 +81,20 @@ export function StaffShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("common");
   const nav = useTranslations("nav");
   const [open, setOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
   const [clock, setClock] = useState("");
+  const [query, setQuery] = useState("");
+  const collapsed = useSyncExternalStore(subscribeCollapse, readCollapse, () => false);
+
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setOpen(false);
+  }
 
   useEffect(() => {
     const tick = () =>
@@ -76,10 +110,6 @@ export function StaffShell({
     return () => clearInterval(id);
   }, [locale]);
 
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
-
   function hrefOf(itemHref: string) {
     return `/${branch}${itemHref ? `/${itemHref}` : ""}`;
   }
@@ -90,131 +120,184 @@ export function StaffShell({
     return pathname === path || pathname.startsWith(`${path}/`);
   }
 
-  return (
-    <div className="min-h-screen lg:pl-64">
-      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-white/60 bg-white/85 px-3 py-5 backdrop-blur-md lg:flex">
-        <Link href={`/${branch}`} className="px-2">
-          <ClinicMark />
-        </Link>
-        <p className="mt-4 px-2 text-[13px] font-medium leading-5 text-stone-500">
-          {tenantName} · {branchName}
-        </p>
-        <nav className="mt-4 flex flex-1 flex-col gap-0.5 overflow-y-auto">
-          {STAFF_NAV.map((item) => (
-            <NavLink
-              key={item.href}
-              href={hrefOf(item.href)}
-              label={nav(`${item.key}.label`)}
-              hint={nav(`${item.key}.hint`)}
-              tone={item.tone}
-              icon={item.icon}
-              active={isActive(item.href)}
-            />
-          ))}
-        </nav>
-        <div className="mt-3 rounded-2xl bg-cream px-3 py-3">
-          <p className="text-sm font-medium text-ink">{displayName}</p>
-          <p className="text-sm text-stone-500">{t("staff")}</p>
-          <div className="mt-2">{signOut}</div>
-        </div>
-      </aside>
+  function submitSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const q = query.trim();
+    router.push(q ? `/${branch}/clients?q=${encodeURIComponent(q)}` : `/${branch}/clients`);
+  }
 
-      <header className="no-print sticky top-0 z-20 border-b border-white/70 bg-white/80 backdrop-blur-md">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 lg:px-8">
-          <Link href={`/${branch}`} className="lg:hidden">
-            <ClinicMark />
-          </Link>
-          <p className="hidden text-sm text-stone-500 lg:block">
-            {t("helloName", { name: displayName })}
-            <span className="mx-2 text-stone-300">·</span>
-            <span className="tabular-nums">{clock}</span>
-          </p>
-          <p className="hidden text-sm text-stone-500 lg:block">
-            {tenantName} · {branchName}
-          </p>
-          <div className="flex items-center gap-3">
-            <LocaleSwitch />
-            <p className="text-sm tabular-nums text-stone-500 lg:hidden">{clock}</p>
+  function renderNav(compact: boolean) {
+    const home = STAFF_NAV.filter((item) => item.group === "");
+    return (
+      <>
+        {home.map((item) => (
+          <NavLink
+            key={item.href}
+            href={hrefOf(item.href)}
+            label={nav(`${item.key}.label`)}
+            hint={nav(`${item.key}.hint`)}
+            tone={item.tone}
+            icon={item.icon}
+            active={isActive(item.href)}
+            compact={compact}
+          />
+        ))}
+        {NAV_GROUPS.map((group) => (
+          <div key={group} className="mt-3">
+            {compact ? (
+              <div className="mx-3 mb-1 border-t border-stone-100" />
+            ) : (
+              <p className="mb-0.5 px-2.5 text-[11px] font-medium tracking-wide text-stone-400">
+                {nav(`groups.${group}`)}
+              </p>
+            )}
+            {STAFF_NAV.filter((item) => item.group === group).map((item) => (
+              <NavLink
+                key={item.href}
+                href={hrefOf(item.href)}
+                label={nav(`${item.key}.label`)}
+                hint={nav(`${item.key}.hint`)}
+                tone={item.tone}
+                icon={item.icon}
+                active={isActive(item.href)}
+                compact={compact}
+              />
+            ))}
           </div>
-        </div>
-      </header>
+        ))}
+      </>
+    );
+  }
 
-      <main className="px-4 py-6 pb-28 lg:px-8 lg:pb-8">{children}</main>
-
-      <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/80 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md lg:hidden">
-        <ul className="grid grid-cols-5 gap-1">
-          {DOCK.map((key) => {
-            const item = STAFF_NAV.find((n) => n.href === key);
-            if (!item) return null;
-            const Icon = ICONS[item.icon];
-            const active = isActive(item.href);
-            return (
-              <li key={item.href}>
-                <Link
-                  href={hrefOf(item.href)}
-                  className={cn(
-                    "flex min-h-12 flex-col items-center justify-center rounded-2xl text-[11px] font-medium",
-                    active ? "bg-cream text-teal" : "text-stone-500",
-                  )}
-                >
-                  <Icon className="h-5 w-5" strokeWidth={1.75} />
-                  {nav(`${item.key}.label`)}
-                </Link>
-              </li>
-            );
-          })}
-          <li>
+  return (
+    <ConfirmProvider>
+      <div className={cn("min-h-screen", collapsed ? "lg:pl-16" : "lg:pl-56")}>
+        <aside
+          className={cn(
+            "no-print fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-stone-200/70 bg-white lg:flex",
+            collapsed ? "w-16" : "w-56",
+          )}
+        >
+          <Link
+            href={`/${branch}`}
+            className={cn("flex h-12 shrink-0 items-center border-b border-stone-100", collapsed ? "justify-center" : "px-3")}
+          >
+            <ClinicMark iconOnly={collapsed} />
+          </Link>
+          <nav className="flex-1 overflow-y-auto px-2 py-2">{renderNav(collapsed)}</nav>
+          <div className="shrink-0 border-t border-stone-100 p-2">
+            {collapsed ? null : (
+              <div className="mb-1 px-2 py-1">
+                <p className="truncate text-sm font-medium text-ink">{displayName}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-xs text-stone-500">{branchName}</p>
+                  {signOut}
+                </div>
+              </div>
+            )}
             <button
               type="button"
-              onClick={() => setOpen(true)}
-              className="flex min-h-12 w-full flex-col items-center justify-center rounded-2xl text-[11px] font-medium text-stone-500"
+              onClick={() => writeCollapse(!collapsed)}
+              className="flex h-8 w-full items-center justify-center gap-2 rounded-lg text-xs text-stone-500 hover:bg-stone-100 hover:text-ink"
+              aria-label={collapsed ? t("expandMenu") : t("collapseMenu")}
+              title={collapsed ? t("expandMenu") : t("collapseMenu")}
             >
-              <Menu className="h-5 w-5" strokeWidth={1.75} />
-              {t("menu")}
+              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+              {collapsed ? null : t("collapseMenu")}
             </button>
-          </li>
-        </ul>
-      </nav>
+          </div>
+        </aside>
 
-      {open ? (
-        <div className="no-print fixed inset-0 z-40 lg:hidden">
-          <button
-            type="button"
-            className="absolute inset-0 bg-ink/30"
-            aria-label={t("closeMenu")}
-            onClick={() => setOpen(false)}
-          />
-          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-white p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="font-semibold">{t("goTo")}</p>
-              <button type="button" onClick={() => setOpen(false)} className="rounded-full p-2 hover:bg-cream">
-                <X className="h-5 w-5" />
+        <header className="no-print sticky top-0 z-20 border-b border-stone-200/70 bg-white/90 backdrop-blur-md">
+          <div className="flex h-12 items-center gap-3 px-3 lg:px-5">
+            <Link href={`/${branch}`} className="shrink-0 lg:hidden">
+              <ClinicMark iconOnly />
+            </Link>
+            <form onSubmit={submitSearch} className="relative min-w-0 flex-1 sm:max-w-md" role="search">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t("searchPlaceholder")}
+                aria-label={t("searchLabel")}
+                className="h-8 w-full rounded-lg border border-stone-200 bg-stone-50 pl-8 pr-3 text-base outline-none placeholder:text-stone-400 focus:border-teal focus:bg-white focus:ring-2 focus:ring-mint/30 lg:text-sm"
+              />
+            </form>
+            <p className="ml-auto hidden truncate text-sm text-stone-500 xl:block">
+              {tenantName} · {branchName}
+            </p>
+            <span className="hidden text-sm tabular-nums text-stone-500 sm:inline">{clock}</span>
+            <LocaleSwitch />
+          </div>
+        </header>
+
+        <main className="px-3 py-4 pb-24 lg:px-5 lg:pb-6">{children}</main>
+
+        <nav className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/80 bg-white/95 px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md lg:hidden">
+          <ul className="grid grid-cols-5 gap-1">
+            {DOCK.map((key) => {
+              const item = STAFF_NAV.find((n) => n.href === key);
+              if (!item) return null;
+              const Icon = ICONS[item.icon];
+              const active = isActive(item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={hrefOf(item.href)}
+                    className={cn(
+                      "flex min-h-12 flex-col items-center justify-center rounded-xl text-[11px] font-medium",
+                      active ? "bg-teal-50 text-teal" : "text-stone-500",
+                    )}
+                  >
+                    <Icon className="h-5 w-5" strokeWidth={1.75} />
+                    {nav(`${item.key}.label`)}
+                  </Link>
+                </li>
+              );
+            })}
+            <li>
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className="flex min-h-12 w-full flex-col items-center justify-center rounded-xl text-[11px] font-medium text-stone-500"
+              >
+                <Menu className="h-5 w-5" strokeWidth={1.75} />
+                {t("menu")}
               </button>
-            </div>
-            <nav className="grid gap-1">
-              {STAFF_NAV.map((item) => (
-                <NavLink
-                  key={item.href}
-                  href={hrefOf(item.href)}
-                  label={nav(`${item.key}.label`)}
-                  hint={nav(`${item.key}.hint`)}
-                  tone={item.tone}
-                  icon={item.icon}
-                  active={isActive(item.href)}
-                />
-              ))}
-            </nav>
-            <div className="mt-4 rounded-2xl bg-cream px-3 py-3">
-              <p className="text-sm font-medium">{displayName}</p>
-              <p className="text-sm text-stone-500">
-                {tenantName} · {branchName}
-              </p>
-              <div className="mt-2">{signOut}</div>
+            </li>
+          </ul>
+        </nav>
+
+        {open ? (
+          <div className="no-print fixed inset-0 z-40 lg:hidden">
+            <button
+              type="button"
+              className="absolute inset-0 bg-ink/30"
+              aria-label={t("closeMenu")}
+              onClick={() => setOpen(false)}
+            />
+            <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-2xl bg-white p-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <div className="mb-2 flex items-center justify-between px-1">
+                <p className="font-semibold">{t("goTo")}</p>
+                <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-2 hover:bg-stone-100">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <nav className="grid gap-x-2 sm:grid-cols-2">{renderNav(false)}</nav>
+              <div className="mt-3 flex items-center justify-between rounded-xl bg-stone-50 px-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{displayName}</p>
+                  <p className="truncate text-xs text-stone-500">
+                    {tenantName} · {branchName}
+                  </p>
+                </div>
+                {signOut}
+              </div>
             </div>
           </div>
-        </div>
-      ) : null}
-    </div>
+        ) : null}
+      </div>
+    </ConfirmProvider>
   );
 }
 
@@ -225,6 +308,7 @@ function NavLink({
   tone,
   icon,
   active,
+  compact,
 }: {
   href: string;
   label: string;
@@ -232,28 +316,30 @@ function NavLink({
   tone: string;
   icon: keyof typeof ICONS;
   active: boolean;
+  compact: boolean;
 }) {
   const Icon = ICONS[icon];
   return (
     <Link
       href={href}
+      title={compact ? `${label} — ${hint}` : hint}
+      aria-label={compact ? label : undefined}
+      aria-current={active ? "page" : undefined}
       className={cn(
-        "flex items-center gap-3 rounded-2xl px-3 py-2.5",
-        active ? "bg-cream" : "hover:bg-cream/70",
+        "flex h-9 items-center gap-2.5 rounded-lg text-sm",
+        compact ? "justify-center" : "px-2",
+        active ? "bg-teal-50 font-medium text-teal-deep" : "text-stone-700 hover:bg-stone-100",
       )}
     >
       <span
         className={cn(
-          "flex h-9 w-9 items-center justify-center rounded-xl",
+          "flex h-7 w-7 shrink-0 items-center justify-center rounded-md",
           TONE_CLASS[tone] ?? "bg-teal-100 text-teal-800",
         )}
       >
         <Icon className="h-4 w-4" strokeWidth={2} />
       </span>
-      <span>
-        <span className="block text-sm font-medium text-ink">{label}</span>
-        <span className="block text-sm text-stone-500">{hint}</span>
-      </span>
+      {compact ? null : <span className="truncate">{label}</span>}
     </Link>
   );
 }

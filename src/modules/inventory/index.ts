@@ -1,4 +1,4 @@
-export { availableFefoQty, consumeFefo, returnSoldLots } from "./fefo";
+export { availableFefoQty, consumeFefo, returnSoldLots, sellableOnHandWhere } from "./fefo";
 export {
   listStockOnHand,
   searchProducts,
@@ -14,3 +14,4 @@ export {
   qty4,
 } from "./controlled-register";
 
+export { getStockAlerts, type ExpiryBand } from "./alerts";

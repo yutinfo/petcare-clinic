@@ -1,18 +1,34 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+import { z } from "zod";
 import { fail } from "@/lib/action-result";
 import { addCareLog, billStayNights, checkInStay, checkOutStay } from "@/modules/boarding";
+import { BusinessError } from "@/modules/shared";
 import { getStaffContext } from "@/server/staff-context";
 
-export async function boardCheckInAction(
-  branch: string,
-  input: { petId: string; kennelResourceId: string; expectedOutAt: string; vaccineVerified?: boolean },
-) {
+const checkInSchema = z.object({
+  petId: z.uuid(),
+  kennelResourceId: z.uuid(),
+  expectedOutAt: z.string().min(1),
+  waiveVaccineReason: z.string().trim().max(1000).optional(),
+});
+
+export async function boardCheckInAction(branch: string, input: z.input<typeof checkInSchema>) {
   try {
     const ctx = await getStaffContext(branch);
-    const stay = await checkInStay(ctx, input);
+    const parsed = checkInSchema.safeParse(input);
+    if (!parsed.success) {
+      const t = await getTranslations("vaccines");
+      return { ok: false as const, message: t("invalidCheckIn") };
+    }
+    const stay = await checkInStay(ctx, parsed.data);
     return { ok: true as const, ...stay };
   } catch (err) {
+    if (err instanceof BusinessError && err.code === "BOARDING_VACCINATION_REQUIRED") {
+      const t = await getTranslations("vaccines");
+      return { ok: false as const, message: t("boardingRequired") };
+    }
     return fail(err);
   }
 }

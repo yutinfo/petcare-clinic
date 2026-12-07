@@ -145,7 +145,7 @@ export function forTenant(tenantId: string) {
 
 ### 3.4 การกำหนด tenant จาก request
 
-1. Subdomain `clinicA.petcare.app` → middleware map เป็น `tenantId` (cache ใน Redis)
+1. Subdomain `clinicA.petcare.app` → proxy (`src/proxy.ts`, เดิมชื่อ middleware) map เป็น `tenantId` (cache ใน Redis)
 2. ตรวจ session ว่าผู้ใช้มี `Membership` ใน tenant นั้นและ `status = ACTIVE`
 3. ใส่ `tenantId`, `branchId`, `actor`, `permissions` ลง request context
 

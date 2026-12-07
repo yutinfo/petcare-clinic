@@ -1,16 +1,22 @@
 import { Prisma, type StockMovementType } from "@prisma/client";
 import { bangkokBusinessDate, BusinessError } from "@/modules/shared";
 
-function sellableOnHandWhere(input: { tenantId: string; branchId: string; productId: string }): Prisma.StockOnHandWhereInput {
-  const todayStart = new Date(`${bangkokBusinessDate()}T00:00:00+07:00`);
+export function sellableOnHandWhere(input: {
+  tenantId: string;
+  branchId: string;
+  productId?: string;
+  minimumQtyBase?: Prisma.Decimal;
+}): Prisma.StockOnHandWhereInput {
+  // วันหมดอายุเก็บเป็น DATE จึงส่งวันไทยเป็นเที่ยงคืน UTC ให้ตรงกับตัวแปลงของ Prisma
+  const today = new Date(`${bangkokBusinessDate()}T00:00:00Z`);
   return {
     tenantId: input.tenantId,
     branchId: input.branchId,
     productId: input.productId,
-    qtyBase: { gt: 0 },
+    qtyBase: input.minimumQtyBase ? { gte: input.minimumQtyBase } : { gt: 0 },
     lot: {
       isQuarantined: false,
-      OR: [{ expiryDate: null }, { expiryDate: { gte: todayStart } }],
+      OR: [{ expiryDate: null }, { expiryDate: { gte: today } }],
     },
   };
 }
@@ -38,12 +44,13 @@ export async function consumeFefo(
     refId: string;
     dispenseId?: string | null;
     performedById: string;
+    singleLot?: boolean;
   },
 ) {
   if (input.qtyBase.lte(0)) throw new BusinessError("จำนวนตัดสต็อกต้องมากกว่าศูนย์");
 
   const lots = await tx.stockOnHand.findMany({
-    where: sellableOnHandWhere(input),
+    where: sellableOnHandWhere({ ...input, minimumQtyBase: input.singleLot ? input.qtyBase : undefined }),
     include: { lot: true },
     orderBy: [{ lot: { expiryDate: "asc" } }, { lot: { receivedAt: "asc" } }],
   });
@@ -78,7 +85,7 @@ export async function consumeFefo(
   }
 
   if (remaining.gt(0)) {
-    throw new BusinessError("สต็อกไม่พอ — ตรวจคลังหรือรับของเข้าก่อน");
+    throw new BusinessError("สต็อกไม่พอ — ตรวจคลังหรือรับของเข้าก่อน", "STOCK_INSUFFICIENT");
   }
   return used;
 }

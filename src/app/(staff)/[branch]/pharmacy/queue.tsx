@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { RX_STATUS } from "@/components/staff/labels";
-import { AlertChip, EmptyState, Notice, StatusBadge } from "@/components/staff/ui";
+import { AlertChip, EmptyState, Notice, Panel, StatusBadge, TableShell } from "@/components/staff/ui";
 import { Button } from "@/components/ui/button";
 import type { listPendingPrescriptions } from "@/modules/pharmacy";
 import { dispenseAction } from "./actions";
@@ -20,52 +20,81 @@ export function PharmacyQueue({ branch, rows }: { branch: string; rows: Row[] })
 
   return (
     <div className="space-y-4">
-      {msg ? <div className="no-print"><Notice>{msg}</Notice></div> : null}
+      {msg ? (
+        <div className="no-print">
+          <Notice>{msg}</Notice>
+        </div>
+      ) : null}
       {rows.length === 0 && !label ? (
         <EmptyState title="ไม่มีใบสั่งรอจ่าย" hint="เมื่อหมอสั่งยาจากห้องตรวจ คิวจะมาโชว์ที่นี่" />
-      ) : (
-        <ul className="no-print grid gap-3">
-          {rows.map((rx) => (
-            <li key={rx.id} className="clinic-card flex flex-wrap items-start justify-between gap-4 p-5">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs text-stone-400">{rx.encounterNumber}</p>
-                  <StatusBadge value={rx.status} map={RX_STATUS} />
-                </div>
-                <h2 className="text-lg font-semibold">
-                  {rx.petName} <span className="text-sm font-normal text-stone-500">{rx.speciesNameTh}</span>
-                </h2>
-                <p className="text-sm text-stone-500">{rx.ownerName}</p>
-                <p className="mt-2 font-medium text-teal">{rx.productName}</p>
-                <p className="text-sm">{rx.instructionTh}</p>
-                <p className="text-xs text-stone-400">
-                  ต้องจ่ายอีก {rx.remainingQty} จาก {rx.totalQtyBase} {rx.doseUnit}
-                </p>
-                <div className="mt-2">
-                  <AlertChip labels={rx.alerts.map((a) => a.label)} />
-                </div>
-              </div>
-              <Button
-                disabled={pending}
-                onClick={() =>
-                  start(async () => {
-                    const res = await dispenseAction(branch, rx.id);
-                    if (!res.ok) setMsg(res.message);
-                    else {
-                      setLabel({ ...rx, lots: res.lots });
-                      router.refresh();
-                    }
-                  })
-                }
-              >
-                จ่ายยา (หมดอายุก่อน)
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+      ) : rows.length > 0 ? (
+        <Panel title={`คิวรอจ่าย · ${rows.length}`} className="no-print" flush>
+          <TableShell>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>สัตว์ / เจ้าของ</th>
+                  <th>ยา</th>
+                  <th>ขนาด / วิธีใช้</th>
+                  <th>สถานะ</th>
+                  <th className="num">ดำเนินการ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((rx) => (
+                  <tr key={rx.id}>
+                    <td>
+                      <p className="font-medium text-ink">
+                        {rx.petName}{" "}
+                        <span className="font-normal text-stone-500">{rx.speciesNameTh}</span>
+                      </p>
+                      <p className="text-xs text-stone-500">
+                        {rx.ownerName} · {rx.encounterNumber}
+                      </p>
+                      {rx.alerts.length > 0 ? (
+                        <div className="mt-1">
+                          <AlertChip labels={rx.alerts.map((a) => a.label)} />
+                        </div>
+                      ) : null}
+                    </td>
+                    <td>
+                      <p className="font-medium text-teal">{rx.productName}</p>
+                      <p className="text-xs text-stone-500">
+                        ต้องจ่ายอีก {rx.remainingQty} จาก {rx.totalQtyBase} {rx.doseUnit}
+                      </p>
+                    </td>
+                    <td className="text-stone-700">{rx.instructionTh}</td>
+                    <td>
+                      <StatusBadge value={rx.status} map={RX_STATUS} />
+                    </td>
+                    <td className="num">
+                      <Button
+                        size="sm"
+                        disabled={pending}
+                        onClick={() =>
+                          start(async () => {
+                            const res = await dispenseAction(branch, rx.id);
+                            if (!res.ok) setMsg(res.message);
+                            else {
+                              setMsg(null);
+                              setLabel({ ...rx, lots: res.lots });
+                              router.refresh();
+                            }
+                          })
+                        }
+                      >
+                        จ่ายยา (หมดอายุก่อน)
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableShell>
+        </Panel>
+      ) : null}
       {label ? (
-        <div className="clinic-card print-sheet mx-auto max-w-md p-6 text-sm">
+        <div className="clinic-card print-sheet max-w-md p-6 text-sm">
           <p className="text-center text-xs text-teal">ฉลากยา · 50×30 mm</p>
           <h3 className="mt-2 text-center font-semibold">คลินิกรักสัตว์ สาขาสุขุมวิท</h3>
           <p className="mt-3">

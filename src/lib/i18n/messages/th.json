@@ -8,20 +8,67 @@
     "goTo": "ไปที่หน้า",
     "menu": "เมนู",
     "branchFallback": "สาขา",
-    "clinicFallback": "คลินิก"
+    "clinicFallback": "คลินิก",
+    "collapseMenu": "ย่อเมนู",
+    "expandMenu": "ขยายเมนู",
+    "searchPlaceholder": "ค้นลูกค้า เบอร์โทร หรือชื่อสัตว์",
+    "searchLabel": "ค้นหาลูกค้า"
   },
   "nav": {
-    "home": { "label": "หน้าหลัก", "hint": "ภาพรวมวันนี้" },
-    "reception": { "label": "รับสัตว์", "hint": "เปิดเคส walk-in" },
-    "queue": { "label": "กระดานคิว", "hint": "สถานะห้องตรวจ" },
-    "appointments": { "label": "นัดหมาย", "hint": "ปฏิทินวันนี้" },
-    "clients": { "label": "ลูกค้า", "hint": "ทะเบียนเจ้าของ" },
-    "pharmacy": { "label": "ห้องยา", "hint": "จ่ายยา FEFO" },
-    "inventory": { "label": "คลัง", "hint": "สต็อกและรับเข้า" },
-    "pos": { "label": "ขายหน้าร้าน", "hint": "คิดเงินออกบิล" },
-    "billing": { "label": "การเงิน", "hint": "กะเงินสดและใบลดหนี้" },
-    "boarding": { "label": "ฝากเลี้ยง", "hint": "ผังกรง" },
-    "grooming": { "label": "อาบน้ำตัดขน", "hint": "คิวช่าง" }
+    "vaccines": {
+      "label": "วัคซีน",
+      "hint": "ติดตามวัคซีนที่ครบกำหนด"
+    },
+    "home": {
+      "label": "หน้าหลัก",
+      "hint": "ภาพรวมวันนี้"
+    },
+    "reception": {
+      "label": "รับสัตว์",
+      "hint": "เปิดเคส walk-in"
+    },
+    "queue": {
+      "label": "กระดานคิว",
+      "hint": "สถานะห้องตรวจ"
+    },
+    "appointments": {
+      "label": "นัดหมาย",
+      "hint": "ปฏิทินวันนี้"
+    },
+    "clients": {
+      "label": "ลูกค้า",
+      "hint": "ทะเบียนเจ้าของ"
+    },
+    "pharmacy": {
+      "label": "ห้องยา",
+      "hint": "จ่ายยา FEFO"
+    },
+    "inventory": {
+      "label": "คลัง",
+      "hint": "สต็อกและรับเข้า"
+    },
+    "pos": {
+      "label": "ขายหน้าร้าน",
+      "hint": "คิดเงินออกบิล"
+    },
+    "billing": {
+      "label": "การเงิน",
+      "hint": "กะเงินสดและใบลดหนี้"
+    },
+    "boarding": {
+      "label": "ฝากเลี้ยง",
+      "hint": "ผังกรง"
+    },
+    "grooming": {
+      "label": "อาบน้ำตัดขน",
+      "hint": "คิวช่าง"
+    },
+    "groups": {
+      "front": "หน้าร้าน",
+      "care": "รักษาและยา",
+      "money": "การเงิน",
+      "services": "บริการ"
+    }
   },
   "login": {
     "headlineBefore": "โรงพยาบาลสัตว์ที่",
@@ -40,9 +87,13 @@
     "hint": "ใช้อีเมลที่คลินิกออกให้",
     "email": "อีเมล",
     "password": "รหัสผ่าน",
+    "totp": "รหัส 6 หลักจากแอปยืนยันตัวตน (ถ้าเปิดใช้งาน)",
+    "credentialsRequired": "กรอกอีเมลและรหัสผ่าน",
+    "invalidCredentials": "อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือยังเข้าสู่ระบบไม่ได้ในขณะนี้",
+    "totpRequired": "กรอกรหัส 6 หลักล่าสุดจากแอปยืนยันตัวตน",
     "pending": "กำลังเข้าสู่ระบบ…",
     "submit": "เข้าสู่ระบบ",
-    "demoHint": "คลินิกตัวอย่าง — กดเลือกบัญชี รหัส demo1234",
+    "demoHint": "คลินิกตัวอย่าง — เลือกบัญชีทดลอง",
     "demoNune": "นุ่น · ต้อนรับ",
     "demoEk": "เอก · สัตวแพทย์",
     "demoJo": "โจ · ห้องยา",
@@ -84,7 +135,14 @@
     "billingEyebrow": "คิดเงิน",
     "oneBill": "รวมบิลใบเดียว",
     "oneBillHint": "รายการค้างจากห้องตรวจ ยา ฝากเลี้ยง และของหน้าร้าน",
-    "goPos": "ไปขายหน้าร้าน"
+    "goPos": "ไปขายหน้าร้าน",
+    "colCase": "เลขเคส",
+    "colPet": "สัตว์",
+    "colOwner": "เจ้าของ",
+    "colComplaint": "อาการที่มา",
+    "colStatus": "สถานะ",
+    "colWait": "รอมาแล้ว",
+    "newWalkIn": "เปิดเคสใหม่"
   },
   "reception": {
     "eyebrow": "เคาน์เตอร์รับสัตว์",
@@ -169,6 +227,85 @@
       "VOID": "ยกเลิก"
     }
   },
+  "vaccines": {
+    "history": "วัคซีน",
+    "emptyHistory": "ยังไม่มีบันทึกวัคซีน",
+    "record": "บันทึกวัคซีน",
+    "stockProduct": "วัคซีนจากคลัง",
+    "customVaccine": "ระบุชื่อวัคซีนนอกคลัง",
+    "vaccineName": "ชื่อวัคซีน",
+    "nextDueDate": "วันนัดครั้งถัดไป",
+    "vaccineTypeOptional": "ชนิดวัคซีน (ถ้ามี)",
+    "nextDueValue": "นัดถัดไป {date}",
+    "saving": "กำลังบันทึก",
+    "save": "บันทึก",
+    "saved": "บันทึกวัคซีนแล้ว",
+    "printCertificate": "พิมพ์ใบรับรอง",
+    "issueCertificate": "ออกใบรับรอง",
+    "issuing": "กำลังออกใบรับรอง",
+    "issueUnavailable": "ให้ผู้มีสิทธิ์ของสาขาที่ฉีดวัคซีนออกใบรับรอง",
+    "backToPet": "กลับหน้าโปรไฟล์สัตว์",
+    "dueTitle": "วัคซีนที่ครบกำหนด",
+    "dueDescription": "รายการสำหรับติดต่อเจ้าของเพื่อนัดฉีดวัคซีน",
+    "filters": {
+      "7": "7 วัน",
+      "30": "30 วัน",
+      "overdue": "เลยกำหนด"
+    },
+    "emptyDue": "ไม่มีวัคซีนครบกำหนดในช่วงนี้",
+    "noPhone": "ไม่มีเบอร์โทร",
+    "dueToday": "ครบกำหนดวันนี้",
+    "daysLeft": "อีก {days} วัน",
+    "overdueDays": "เลยกำหนด {days} วัน",
+    "waiveReason": "เหตุผลยกเว้นวัคซีน",
+    "waiveHint": "กรอกเมื่อจำเป็นต้องรับฝากทั้งที่ไม่มีวัคซีนที่ยังใช้ได้",
+    "invalidCheckIn": "ตรวจข้อมูลรับฝากแล้วลองอีกครั้ง",
+    "boardingRequired": "ยังไม่มีประวัติวัคซีนที่ยังไม่หมดอายุ — ต้องให้ผู้มีสิทธิ์ยกเว้นพร้อมเหตุผล",
+    "errors": {
+      "FORBIDDEN": "บัญชีนี้ไม่มีสิทธิ์ทำรายการนี้",
+      "UNAUTHENTICATED": "ต้องเข้าสู่ระบบก่อน",
+      "VACCINATION_INVALID_INPUT": "ตรวจชื่อวัคซีนและวันนัดแล้วลองอีกครั้ง",
+      "VACCINATION_FUTURE_DATE": "วันที่ฉีดวัคซีนอยู่ในอนาคต",
+      "VACCINATION_DUE_BEFORE_ADMINISTERED": "วันนัดถัดไปต้องไม่ก่อนวันที่ฉีดวัคซีน",
+      "VACCINATION_DUPLICATE_REQUEST": "เลขคำขอบันทึกวัคซีนถูกใช้แล้ว",
+      "VACCINATION_PET_NOT_FOUND": "ไม่พบสัตว์ในคลินิก",
+      "VACCINATION_ENCOUNTER_NOT_FOUND": "ไม่พบเคสของสัตว์ตัวนี้ในสาขา",
+      "VACCINATION_PRODUCT_NOT_FOUND": "ไม่พบสินค้าวัคซีนที่ใช้งานได้",
+      "VACCINATION_INVALID_PRICE": "ราคาวัคซีนติดลบ กรุณาตรวจราคาในแค็ตตาล็อก",
+      "VACCINATION_NOT_FOUND": "ไม่พบประวัติวัคซีนในสาขา",
+      "STOCK_INSUFFICIENT": "วัคซีนในคลังไม่พอ กรุณาตรวจสต็อก",
+      "generic": "ทำรายการวัคซีนไม่สำเร็จ"
+    },
+    "colPet": "สัตว์",
+    "colVaccine": "วัคซีน",
+    "colOwner": "เจ้าของ",
+    "colPhone": "โทร",
+    "colDue": "ครบกำหนด",
+    "colStatus": "เหลือ / เลย"
+  },
+  "vaccinationCertificate": {
+    "title": "ใบรับรองการฉีดวัคซีน",
+    "number": "เลขที่ใบรับรอง",
+    "clinic": "คลินิก",
+    "branch": "สาขา",
+    "owner": "เจ้าของ",
+    "pet": "ชื่อสัตว์",
+    "species": "ชนิดสัตว์",
+    "breed": "พันธุ์",
+    "sex": "เพศ",
+    "sexMALE": "ผู้",
+    "sexFEMALE": "เมีย",
+    "sexUNKNOWN": "ไม่ระบุ",
+    "birthDate": "วันเกิด",
+    "microchip": "เลขไมโครชิป",
+    "vaccine": "วัคซีน",
+    "lot": "ล็อตวัคซีน",
+    "expiry": "วันหมดอายุวัคซีน",
+    "administeredDate": "วันที่ฉีด",
+    "nextDueDate": "วันนัดครั้งถัดไป",
+    "administeredBy": "ผู้ฉีดวัคซีน",
+    "licenseNo": "เลขใบอนุญาต"
+  },
   "invoice": {
     "original": "ต้นฉบับ",
     "fullTax": "ใบกำกับภาษี / ใบเสร็จรับเงิน",
@@ -209,6 +346,10 @@
     "demoHint": "คลินิกตัวอย่าง: เบอร์ 0812345678 แล้วกดขอรหัส",
     "devOtp": "รหัสสำหรับทดลอง: {code}",
     "otpSent": "ถ้าเบอร์นี้มีในระบบ เราได้ส่งรหัสแล้ว",
+    "invalidPhone": "เบอร์โทรไม่ถูกต้อง",
+    "otpRateLimited": "ขอรหัสได้ไม่เกิน 3 ครั้งใน 15 นาทีต่อเบอร์ หากถึงขีดจำกัดให้ลองอีกครั้งภายหลัง",
+    "otpUnavailable": "ระบบส่งรหัสยังไม่พร้อม ติดต่อคลินิก",
+    "invalidOtp": "รหัส OTP ไม่ถูกต้องหรือหมดอายุ ขอรหัสใหม่แล้วลองอีกครั้ง",
     "staffPrompt": "พนักงานคลินิก?",
     "staffLink": "เข้าด้วยอีเมล",
     "signOut": "ออกจากระบบ",
@@ -237,5 +378,78 @@
     "noReceipts": "ยังไม่มีใบเสร็จ",
     "baht": "{amount} บาท",
     "staffEntry": "พนักงานคลินิก"
+  },
+  "stockAlerts": {
+    "eyebrow": "คลังสินค้า",
+    "title": "แจ้งเตือนคลัง",
+    "description": "ติดตามสินค้าต่ำกว่าจุดสั่งซื้อและล็อตที่ใกล้หมดอายุภายใน 60 วัน",
+    "backToInventory": "กลับหน้าคลังสินค้า",
+    "forbiddenTitle": "แจ้งเตือนคลัง",
+    "forbiddenHint": "เข้าสู่ระบบด้วยบัญชีที่มีสิทธิ์เข้าถึงคลังสินค้า",
+    "lowStockTitle": "ของใกล้หมด",
+    "lowStockCount": "{count} รายการ",
+    "lowStockEmptyTitle": "ยังไม่มีของต่ำกว่าจุดสั่งซื้อ",
+    "lowStockEmptyHint": "สินค้าที่ตั้งจุดสั่งซื้อไว้ยังมีสต็อกเพียงพอทุกรายการ",
+    "colCode": "รหัส",
+    "colName": "ชื่อ",
+    "colOnHand": "คงเหลือ",
+    "colReorderPoint": "จุดสั่งซื้อ",
+    "colSuggestedOrder": "แนะนำสั่งเพิ่ม",
+    "colStatus": "สถานะ",
+    "badgeOut": "หมด",
+    "badgeLow": "ใกล้หมด",
+    "expiringTitle": "ใกล้หมดอายุ",
+    "expiringCount": "{count} ล็อต",
+    "expiringEmptyTitle": "ยังไม่มีล็อตที่ใกล้หมดอายุ",
+    "expiringEmptyHint": "ไม่มีล็อตสินค้าที่หมดอายุแล้วหรือจะหมดอายุภายใน 60 วัน",
+    "colLot": "ล็อต",
+    "colProduct": "สินค้า",
+    "colExpiryDate": "วันหมดอายุ",
+    "colDaysLeft": "เหลืออีก",
+    "daysLeft": "อีก {days} วัน",
+    "expiresToday": "หมดอายุวันนี้",
+    "expiredDaysAgo": "เลยมาแล้ว {days} วัน",
+    "bandExpired": "หมดอายุแล้ว",
+    "bandWithin30": "ภายใน 30 วัน",
+    "bandWithin60": "ภายใน 60 วัน"
+  },
+  "promptpay": {
+    "title": "สแกนพร้อมเพย์",
+    "amountBaht": "{amount} บาท",
+    "accountLabel": "พร้อมเพย์ {masked}",
+    "qrAlt": "QR พร้อมเพย์ ยอด {amount} บาท",
+    "instruction": "สแกนด้วยแอปธนาคาร ยอดขึ้นอัตโนมัติ — ตรวจว่าเงินเข้าก่อนกดยืนยัน",
+    "confirmPaid": "ได้รับเงินแล้ว — ยืนยันรับชำระ",
+    "cancel": "ยกเลิก",
+    "notConfiguredNote": "สาขานี้ยังไม่ได้ตั้งเลขพร้อมเพย์ จึงไม่มี QR ระบุยอด"
+  },
+  "salesTax": {
+    "eyebrow": "การเงิน · รายงาน",
+    "title": "รายงานภาษีขาย",
+    "description": "ใบกำกับภาษีที่ออกในเดือน รวมใบที่ยกเลิก (ยอดศูนย์) และใบลดหนี้ (ติดลบ) ใช้ประกอบการยื่น ภ.พ.30",
+    "forbidden": "ต้องมีสิทธิ์รายงานการเงิน — เข้าด้วยบัญชีผู้จัดการ",
+    "month": "เดือนภาษี",
+    "show": "แสดง",
+    "downloadCsv": "ดาวน์โหลด CSV ให้ผู้ทำบัญชี",
+    "notVatRegistered": "สาขานี้ยังไม่ได้ตั้งเป็นผู้จดทะเบียน VAT — ตรวจกับผู้ทำบัญชีก่อนใช้รายงานนี้",
+    "totals": {
+      "base": "มูลค่าที่ต้องเสียภาษี",
+      "vat": "ภาษีขาย",
+      "exempt": "มูลค่าที่ได้รับยกเว้น",
+      "total": "รวมทั้งสิ้น"
+    },
+    "counts": "ใบกำกับ {invoices} ใบ (ยกเลิก {voids}) · ใบลดหนี้ {creditNotes} ใบ",
+    "emptyTitle": "ยังไม่มีใบกำกับภาษีในเดือนนี้",
+    "emptyHint": "เลือกเดือนอื่น หรือออกบิลจากหน้าขายหน้าร้าน",
+    "col": {
+      "date": "วันที่",
+      "number": "เลขที่เอกสาร",
+      "buyer": "ผู้ซื้อ",
+      "base": "มูลค่า",
+      "vat": "ภาษี",
+      "total": "รวม"
+    },
+    "voided": "ยกเลิก",
+    "creditFor": "ลดหนี้ของ {number}"
   }
 }

@@ -30,7 +30,7 @@ src/app/(platform)/admin/…              ← คอนโซลแพลตฟ�
 ```
 
 **ตัดสินใจ:** คอนโซลของคลินิกอยู่ใต้ `[branch]` แม้บางหน้าจะมีผลทั้ง tenant เพราะเซสชันพนักงาน
-ผูกกับสาขาอยู่แล้ว ([src/middleware.ts](../src/middleware.ts) + `DEV_TENANT_SLUG`) การแยก route group
+ผูกกับสาขาอยู่แล้ว ([src/proxy.ts](../src/proxy.ts) + `DEV_TENANT_SLUG`) การแยก route group
 ใหม่ต้องทำ tenancy อีกชุดโดยไม่ได้อะไรเพิ่ม — ชดเชยด้วยกติกาข้อ 3 ด้านล่าง
 
 **ทุกหน้าในคอนโซลนี้ต้อง**

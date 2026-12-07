@@ -1,11 +1,11 @@
-import { BusinessError } from "@/modules/shared";
+import { BusinessError, bangkokBusinessDate } from "@/modules/shared";
 import type { AppContext } from "@/server/context";
 
 export async function getBranchDashboard(ctx: AppContext) {
   ctx.can("patient:read");
   if (!ctx.branchId) throw new BusinessError("ต้องระบุสาขา");
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
+  // เริ่มวันตามเวลาไทย ไม่ใช่เขตเวลาของเซิร์ฟเวอร์ (เซิร์ฟเวอร์ production มักเป็น UTC)
+  const start = new Date(`${bangkokBusinessDate()}T00:00:00+07:00`);
 
   return ctx.tx(async (tx) => {
     const [waiting, inProgress, ready, boarding, grooming, revenue] = await Promise.all([

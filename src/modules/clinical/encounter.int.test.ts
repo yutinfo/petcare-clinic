@@ -12,6 +12,18 @@ beforeAll(async () => {
 });
 
 describe("สิทธิ์ห้องตรวจ", () => {
+  it("ไม่ส่งค่าใช้จ่ายให้ผู้มีสิทธิ์อ่านเวชระเบียนแต่ไม่มี billing:read", async () => {
+    const f = await seedMiniClinic(h.migrator);
+    const cashier = staffContext(h.app, f);
+    const { encounterId } = await checkInPet(cashier, { petId: f.pet.id });
+    expect((await getEncounterWorkspace(cashier, encounterId)).charges).toMatchObject([
+      { amountSatang: f.consult.priceSatang },
+    ]);
+
+    const assistant = staffContext(h.app, f, ["patient:read", "clinical:read"]);
+    expect((await getEncounterWorkspace(assistant, encounterId)).charges).toEqual([]);
+  });
+
   it("patient:read อย่างเดียวอ่าน SOAP ไม่ได้", async () => {
     const f = await seedMiniClinic(h.migrator);
     const ctx = staffContext(h.app, f);

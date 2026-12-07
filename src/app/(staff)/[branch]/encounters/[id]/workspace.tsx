@@ -12,7 +12,8 @@ import {
   RX_STATUS,
   labelOf,
 } from "@/components/staff/labels";
-import { WaitMinutes, askToProceed } from "@/components/staff/live";
+import { WaitMinutes } from "@/components/staff/live";
+import { useConfirm } from "@/components/ui/dialog";
 import { AlertChip, Field, Notice, StatusBadge } from "@/components/staff/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -95,6 +96,7 @@ export function EncounterWorkspace({ branch, data }: { branch: string; data: Dat
   const [tab, setTab] = useState<"soap" | "rx" | "orders">("soap");
   const [notice, setNotice] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const confirm = useConfirm();
   const refresh = () => router.refresh();
   const draft = data.soapNotes.find((s) => !s.signedAt) ?? data.soapNotes[0];
   const [soap, setSoap] = useState({
@@ -118,7 +120,7 @@ export function EncounterWorkspace({ branch, data }: { branch: string; data: Dat
         <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-teal">{data.number}</p>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-xl font-semibold">
             <Link href={`/${branch}/pets/${data.pet.id}`} className="hover:underline">
               {data.pet.name}
             </Link>
@@ -253,8 +255,8 @@ export function EncounterWorkspace({ branch, data }: { branch: string; data: Dat
         </Link>
       </header>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <section className="clinic-card min-w-0 p-5">
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_18rem] 2xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <section className="clinic-card min-w-0 p-4">
         {canRead ? (
           <div className="mb-4 flex flex-wrap gap-2">
             {(
@@ -351,7 +353,14 @@ export function EncounterWorkspace({ branch, data }: { branch: string; data: Dat
                     onClick={() =>
                       start(async () => {
                         if (!soap.id) return;
-                        if (!askToProceed("ลงนามแล้วจะแก้ SOAP ไม่ได้ ต้องใช้บันทึกเพิ่มเท่านั้น ดำเนินการต่อ?")) return;
+                        if (
+                          !(await confirm({
+                            title: "ลงนาม SOAP?",
+                            body: "ลงนามแล้วจะแก้ SOAP ไม่ได้ ต้องใช้บันทึกเพิ่มเท่านั้น",
+                            confirmLabel: "ลงนาม",
+                          }))
+                        )
+                          return;
                         const res = await signSoapAction(branch, soap.id);
                         if (!res.ok) setMsg(res.message);
                         else {
@@ -432,7 +441,7 @@ export function EncounterWorkspace({ branch, data }: { branch: string; data: Dat
         ) : null}
       </section>
 
-      <aside className="clinic-card space-y-4 p-5 lg:sticky lg:top-20">
+      <aside className="clinic-card space-y-3 p-4 lg:sticky lg:top-16">
         <h2 className="font-semibold">ค่าใช้จ่ายในเคสนี้</h2>
         <ul className="space-y-2 text-sm">
           {data.charges.length === 0 ? <li className="text-stone-400">ยังไม่มีรายการ — สั่งยาหรือทำหัตถการแล้วจะโชว์ที่นี่</li> : null}
@@ -455,7 +464,14 @@ export function EncounterWorkspace({ branch, data }: { branch: string; data: Dat
           onClick={() =>
             start(async () => {
               const ids = openCharges.map((c) => c.id);
-              if (!askToProceed(`รับชำระเงินสด ${formatSatangTh(openTotal)} บาท?`)) return;
+              if (
+                !(await confirm({
+                  title: `รับชำระเงินสด ${formatSatangTh(openTotal)} บาท?`,
+                  body: "ระบบจะออกใบเสร็จ/ใบกำกับภาษีจากรายการค้างทั้งหมดของเคสนี้",
+                  confirmLabel: "รับชำระ",
+                }))
+              )
+                return;
               const res = await billEncounterAction(branch, ids);
               if (res && !res.ok) setMsg(res.message);
             })
@@ -490,7 +506,7 @@ function VitalsForm({
   onDone: () => void;
 }) {
   return (
-    <div className="space-y-2 rounded-2xl bg-cream p-3">
+    <div className="space-y-2 rounded-xl bg-cream p-3">
       <p className="text-sm font-medium">สัญญาณชีพ</p>
       {vitals.length > 0 ? (
         <ul className="text-sm text-stone-500">
@@ -726,7 +742,7 @@ function AddendumForm({
   onDone: () => void;
 }) {
   return (
-    <div className="space-y-2 rounded-2xl border border-dashed border-stone-200 p-3">
+    <div className="space-y-2 rounded-xl border border-dashed border-stone-200 p-3">
       <p className="text-xs font-medium text-teal">ลงนามแล้ว — แก้ด้วยบันทึกเพิ่มเท่านั้น</p>
       {addenda.map((a) => (
         <div key={a.id} className="rounded-xl bg-cream px-3 py-2 text-sm">
