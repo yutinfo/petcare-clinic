@@ -5,7 +5,7 @@
 
 | หัวข้อ | ค่าที่เลือก |
 | --- | --- |
-| Stack | Next.js 15 (App Router) + TypeScript + Prisma + PostgreSQL 16 |
+| Stack | Next.js 16 (App Router) + React 19 + TypeScript 6 + Prisma 7 + PostgreSQL 16 + Redis |
 | รูปแบบ | Multi-tenant SaaS (หลายคลินิก, แต่ละคลินิกมีได้หลายสาขา) |
 | ภาษี | รองรับใบกำกับภาษีเต็มรูป/อย่างย่อ/ใบเสร็จรับเงิน ตามระเบียบไทย |
 | ช่องทางลูกค้า | พอร์ทัลเจ้าของสัตว์ + จองออนไลน์ |
@@ -14,6 +14,41 @@
 > 🤖 **กำลังใช้ AI ช่วยพัฒนา?** เริ่มที่ [AGENTS.md](AGENTS.md) (กติกาและบริบททั้งหมด)
 > แล้วต่อด้วย [docs/STATUS.md](docs/STATUS.md) (งานไปถึงไหนแล้ว) — ไฟล์เดียวกันนี้ใช้ได้
 > กับ AI ทุกตัว ส่วน `CLAUDE.md` / `GEMINI.md` / `.cursor/` / `.github/` เป็นแค่ตัวชี้มา
+
+## เริ่มใช้งานบนเครื่อง
+
+ต้องมี Node.js 24 และ Docker
+
+```bash
+cp .env.example .env
+docker compose up -d          # PostgreSQL 16 + Redis
+npm ci
+npx prisma generate           # Prisma 7 ไม่สร้าง client ตอนติดตั้ง
+npx prisma migrate deploy     # สคีมา + RLS/trigger
+npx prisma db seed            # ข้อมูลอ้างอิง + คลินิกตัวอย่าง
+npm run dev                   # http://localhost:3000
+```
+
+พอร์ต 3000 ชนกับระบบอื่น ให้ใช้ `npx next dev -p 3010` และตั้ง `AUTH_URL` ใน `.env` ให้ตรงพอร์ต
+
+- หน้าแรก `/` คือเว็บสาธารณะของคลินิก สร้างจากราคาบริการ สินค้า ห้องฝาก และเวลาเปิดในระบบ
+- เจ้าหน้าที่เข้าที่ `/login` บัญชีทดลอง `nune@demo.local` / `demo1234` (ดูบัญชีอื่นในคู่มือ)
+- เจ้าของสัตว์เข้าที่ `/portal/login` เบอร์ทดลอง `0812345678` (dev แสดงรหัส OTP บนหน้าจอ)
+
+**คู่มือการใช้งานพร้อมภาพหน้าจอ:** [docs/manual/README.md](docs/manual/README.md)
+
+### ตรวจก่อนส่งงาน
+
+```bash
+npm run typecheck
+npm run lint
+npm test                      # unit
+npm run test:int              # integration + RLS กับ Postgres จริง
+npm run build
+npm run test:e2e              # Playwright (ครั้งแรก: npx playwright install chromium)
+```
+
+คำสั่งทั้งหมดและสถานะที่ตรวจแล้วอยู่ที่ [AGENTS.md §5](AGENTS.md)
 
 ## สารบัญเอกสารออกแบบ
 
@@ -30,7 +65,12 @@
 | [docs/08-security-and-pdpa.md](docs/08-security-and-pdpa.md) | สิทธิ์การใช้งาน (RBAC), audit, PDPA, การเก็บรักษาข้อมูล |
 | [docs/09-api-contract.md](docs/09-api-contract.md) | รูปแบบ API, ตัวอย่าง endpoint, error model |
 | [docs/10-roadmap.md](docs/10-roadmap.md) | แผนพัฒนาเป็นเฟส, definition of done, ความเสี่ยง |
-| [prisma/schema.prisma](prisma/schema.prisma) | สคีมาฐานข้อมูลฉบับร่าง — ผ่าน `prisma validate` แล้ว |
+| [docs/11-data-import.md](docs/11-data-import.md) | ข้อกำหนดนำเข้าข้อมูลจากระบบเดิม (ยังไม่ได้ทำ) |
+| [docs/12-admin-console.md](docs/12-admin-console.md) | ออกแบบคอนโซลผู้ดูแลระบบ (ยังไม่ได้ทำ) |
+| [docs/13-i18n.md](docs/13-i18n.md) | ออกแบบระบบสองภาษา ไทย/อังกฤษ |
+| [docs/manual/README.md](docs/manual/README.md) | คู่มือการใช้งานสำหรับคนในคลินิก พร้อมภาพหน้าจอ |
+| [docs/STATUS.md](docs/STATUS.md) | งานที่ทำเสร็จ คิวงานถัดไป และความเสี่ยงที่เปิดอยู่ |
+| [prisma/schema.prisma](prisma/schema.prisma) | สคีมาฐานข้อมูล |
 | [prisma/migrations/20260917120001_rls_and_constraints/migration.sql](prisma/migrations/20260917120001_rls_and_constraints/migration.sql) | RLS, ข้อจำกัดกันจองซ้อน, trigger สต็อก/เอกสารการเงิน — สิ่งที่ Prisma เขียนไม่ได้ |
 | [.env.example](.env.example) | ตัวแปรสภาพแวดล้อมที่ระบบต้องใช้ |
 
