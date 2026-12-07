@@ -26,6 +26,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Prisma 7 ไม่สร้าง client ตอนติดตั้งแล้ว ต้องสั่งเองก่อน typecheck/test
+      - run: npx prisma generate
       - name: ตรวจช่องโหว่ dependency (ระดับ high ขึ้นไปทำให้ CI แดง)
         run: npm audit --audit-level=high
       - run: npm run typecheck
@@ -57,6 +59,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npx prisma generate
       - name: Create app_user role
         env:
           PGPASSWORD: app_migrator_dev
