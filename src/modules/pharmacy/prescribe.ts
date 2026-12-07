@@ -181,6 +181,7 @@ export async function listPendingPrescriptions(ctx: AppContext) {
         ownerName: [rx.pet.owner.firstName, rx.pet.owner.lastName].filter(Boolean).join(" "),
         productName: rx.product.name,
         productId: rx.product.id,
+        isControlled: rx.product.isControlled,
         instructionTh: rx.instructionTh,
         warningTh: rx.warningTh,
         totalQtyBase: rx.totalQtyBase.toString(),
