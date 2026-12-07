@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openNewClientForm } from "./reception";
 import { createPrismaClient } from "../src/server/db/client-factory";
 
 const prisma = createPrismaClient(
@@ -155,7 +156,7 @@ test("ห้องตรวจมีป้ายสัญญาณชีพค�
   await page.setViewportSize({ width: 1280, height: 800 });
   await login(page, "nune@demo.local");
   await page.goto("/bkk/reception");
-  await page.getByRole("button", { name: "สร้างลูกค้าใหม่" }).click();
+  await openNewClientForm(page);
   const stamp = Date.now().toString().slice(-6);
   await page.getByLabel("ชื่อเจ้าของ").fill(`ตรวจ${stamp}`);
   await page.getByLabel("เบอร์โทร").fill(`088${stamp}`);

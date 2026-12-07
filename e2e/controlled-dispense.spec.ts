@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { openNewClientForm } from "./reception";
 
 async function login(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext();
@@ -17,7 +18,7 @@ test("จ่ายยาควบคุมต้องมีพยานคน�
 
   const reception = await login(browser, "nune@demo.local");
   await reception.goto("/bkk/reception");
-  await reception.getByRole("button", { name: "สร้างลูกค้าใหม่" }).click();
+  await openNewClientForm(reception);
   await reception.getByLabel("ชื่อเจ้าของ").fill(`เจ้าของ${stamp}`);
   await reception.getByLabel("เบอร์โทร").fill(`086${stamp}0`);
   await reception.getByLabel("ชื่อสัตว์").fill(petName);
