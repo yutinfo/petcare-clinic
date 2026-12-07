@@ -113,6 +113,12 @@ async function main() {
     const ann = await newPage(browser);
     await staffLogin(ann, "ann@demo.local");
     await capture(ann, [{ file: "13-billing.png", path: "/bkk/billing" }]);
+    // ถ่ายขั้นสแกน QR แล้วกดยกเลิก — secret ยังไม่ถูกบันทึกจนกว่าจะยืนยันรหัส บัญชีจึงไม่เปิด MFA
+    await ann.goto("/bkk/account/security");
+    await ann.getByRole("button", { name: "เปิดใช้ MFA" }).click();
+    await ann.getByTestId("mfa-manual-secret").waitFor();
+    await save(ann, "15-account-security.png");
+    await ann.getByRole("button", { name: "ยกเลิก" }).click();
 
     const owner = await newPage(browser);
     await owner.goto("/portal/login");
