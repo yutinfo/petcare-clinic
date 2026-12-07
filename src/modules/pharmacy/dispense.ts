@@ -5,10 +5,11 @@ import { BusinessError } from "@/modules/shared";
 import { writeAuditLog } from "@/server/audit";
 import type { AppContext } from "@/server/context";
 import { assertBranchWrite } from "@/server/policy/ability";
+import { verifyControlledDispense, type DispenseWitness } from "./controlled-witness";
 
 export async function dispensePrescription(
   ctx: AppContext,
-  input: { prescriptionId: string; qtyBase?: string },
+  input: { prescriptionId: string; qtyBase?: string; witness?: DispenseWitness },
 ) {
   ctx.can("pharmacy:dispense");
   if (!ctx.branchId) throw new BusinessError("ต้องระบุสาขา");
@@ -31,6 +32,10 @@ export async function dispensePrescription(
     if (qty.lte(0)) throw new BusinessError("ไม่มีจำนวนเหลือให้จ่าย");
     if (qty.gt(remaining)) throw new BusinessError("จ่ายเกินจำนวนที่สั่ง");
 
+    const witnessId = rx.product.isControlled
+      ? await verifyControlledDispense(tx, ctx, rx, input.witness)
+      : null;
+
     const dispense = await tx.dispense.create({
       data: {
         tenantId: ctx.tenantId,
@@ -39,6 +44,7 @@ export async function dispensePrescription(
         productId: rx.productId,
         qtyBase: qty,
         dispensedById: ctx.actor.membershipId ?? ctx.actor.userId,
+        witnessId,
       },
     });
 
@@ -85,7 +91,7 @@ export async function dispensePrescription(
       action: "prescription.dispensed",
       entityType: "Dispense",
       entityId: dispense.id,
-      after: { prescriptionId: rx.id, qtyBase: qty.toString() },
+      after: { prescriptionId: rx.id, qtyBase: qty.toString(), witnessId },
     });
 
     return {

@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/staff/ui";
 import { ForbiddenScreen } from "@/components/staff/forbidden";
-import { listPendingPrescriptions } from "@/modules/pharmacy";
+import { listPendingPrescriptions, listWitnessCandidates } from "@/modules/pharmacy";
 import { ForbiddenError } from "@/modules/shared";
 import { getStaffContext, loadOrLogin } from "@/server/staff-context";
 import { PharmacyQueue } from "./queue";
@@ -10,8 +10,11 @@ export default async function PharmacyPage({ params }: { params: Promise<{ branc
   const result = await loadOrLogin(async () => {
     try {
       const ctx = await getStaffContext(branch);
-      const rows = await listPendingPrescriptions(ctx);
-      return { ok: true as const, rows };
+      const [rows, witnesses] = await Promise.all([
+        listPendingPrescriptions(ctx),
+        listWitnessCandidates(ctx),
+      ]);
+      return { ok: true as const, rows, witnesses };
     } catch (err) {
       if (err instanceof ForbiddenError) {
         return { ok: false as const };
@@ -36,7 +39,7 @@ export default async function PharmacyPage({ params }: { params: Promise<{ branc
           description="กดจ่ายยาแล้วระบบตัดล็อตที่หมดอายุก่อน พร้อมตั้งค่าใช้จ่ายในบิลเคส"
         />
       </div>
-      <PharmacyQueue branch={branch} rows={result.rows} />
+      <PharmacyQueue branch={branch} rows={result.rows} witnesses={result.witnesses} />
     </div>
   );
 }
