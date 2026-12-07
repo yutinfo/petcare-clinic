@@ -1,32 +1,89 @@
+import { Bai_Jamjuree } from "next/font/google";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ClinicMark } from "@/components/brand/logo";
+import { ContactSection } from "@/components/landing/contact";
+import { FirstVisitSection } from "@/components/landing/first-visit";
+import { bangkokWeekday } from "@/components/landing/format";
+import { Hero } from "@/components/landing/hero";
+import { PriceBoard } from "@/components/landing/price-board";
+import {
+  BoardingSection,
+  GroomingSection,
+  VaccineSection,
+} from "@/components/landing/service-sections";
+import { ShopSection } from "@/components/landing/shop-section";
+import { SiteFooter } from "@/components/landing/site-footer";
+import { SiteHeader, type NavAnchor } from "@/components/landing/site-header";
 import { toBuddhistYear } from "@/modules/shared";
 import { auth } from "@/server/auth/config";
-import { getPublicTenantName } from "@/server/public-tenant";
+import { getPublicStorefront } from "@/server/public-storefront";
 
-const ENTRANCES = [
-  {
-    href: "/login",
-    eyebrow: "สำหรับพนักงานคลินิก",
-    title: "เข้าสู่ระบบคลินิก",
-    detail: "เปิดเคส walk-in, เวชระเบียน, จ่ายยา, คลัง, คิดเงินและออกใบกำกับภาษี",
-    cta: "เข้าสู่ระบบด้วยอีเมล",
-    accent: "text-teal",
-    ring: "hover:border-teal/40",
-    badge: "bg-teal/10 text-teal",
-  },
-  {
-    href: "/portal/login",
-    eyebrow: "สำหรับเจ้าของสัตว์เลี้ยง",
-    title: "พอร์ทัลลูกค้า",
-    detail: "จองคิว ดูประวัติการรักษา ใบเสร็จ และติดตามสัตว์ที่ฝากเลี้ยง",
-    cta: "เข้าสู่ระบบด้วยเบอร์โทร",
-    accent: "text-coral",
-    ring: "hover:border-coral/40",
-    badge: "bg-coral/10 text-coral",
-  },
-] as const;
+const displayFont = Bai_Jamjuree({
+  subsets: ["thai", "latin"],
+  weight: ["600", "700"],
+  variable: "--font-display",
+});
+
+function DefaultEntrance({ now }: { now: Date }) {
+  return (
+    <div className={`${displayFont.variable} min-h-screen bg-paper text-ink`}>
+      <main className="mx-auto flex min-h-screen max-w-4xl flex-col px-5 py-10 sm:px-8">
+        <header>
+          <ClinicMark />
+        </header>
+
+        <section aria-labelledby="platform-heading" className="mt-14">
+          <h1
+            id="platform-heading"
+            className="font-[family-name:var(--font-display)] text-3xl font-bold tracking-tight text-teal-deep sm:text-4xl"
+          >
+            PetCare Cloud
+          </h1>
+          <p className="mt-3 max-w-xl text-base text-stone-600">
+            เลือกทางเข้าให้ตรงกับบทบาทของคุณ — พนักงานคลินิก หรือเจ้าของสัตว์เลี้ยง
+          </p>
+
+          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            <Link
+              href="/login"
+              className="flex min-h-[44px] flex-col justify-between rounded-md border border-stone-900/12 bg-white p-6 transition-colors hover:border-teal-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-deep focus-visible:ring-offset-2"
+            >
+              <div>
+                <p className="text-[13px] font-medium text-teal-deep">สำหรับพนักงานคลินิก</p>
+                <h2 className="mt-2 font-[family-name:var(--font-display)] text-xl font-bold text-ink">
+                  เข้าสู่ระบบคลินิก
+                </h2>
+              </div>
+              <span className="mt-5 text-sm font-semibold text-teal-deep">
+                เข้าสู่ระบบด้วยอีเมล →
+              </span>
+            </Link>
+
+            <Link
+              href="/portal/login"
+              className="flex min-h-[44px] flex-col justify-between rounded-md border border-stone-900/12 bg-white p-6 transition-colors hover:border-teal-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-deep focus-visible:ring-offset-2"
+            >
+              <div>
+                <p className="text-[13px] font-medium text-teal-deep">สำหรับเจ้าของสัตว์เลี้ยง</p>
+                <h2 className="mt-2 font-[family-name:var(--font-display)] text-xl font-bold text-ink">
+                  พอร์ทัลลูกค้า
+                </h2>
+              </div>
+              <span className="mt-5 text-sm font-semibold text-teal-deep">
+                เข้าสู่ระบบด้วยเบอร์โทร →
+              </span>
+            </Link>
+          </div>
+        </section>
+
+        <footer className="mt-auto pt-12 text-sm text-stone-600 tabular-nums">
+          © {toBuddhistYear(now)} PetCare Cloud
+        </footer>
+      </main>
+    </div>
+  );
+}
 
 export default async function HomePage() {
   const session = await auth();
@@ -37,62 +94,52 @@ export default async function HomePage() {
     redirect("/portal");
   }
 
-  const clinicName = await getPublicTenantName();
+  const now = new Date();
+  const storefront = await getPublicStorefront();
+  if (!storefront) {
+    return <DefaultEntrance now={now} />;
+  }
+
+  const today = bangkokWeekday(now);
+  const boardingServices = storefront.services.filter((s) => s.category === "BOARDING");
+  const groomingServices = storefront.services.filter((s) => s.category === "GROOMING");
+  const vaccineServices = storefront.services.filter((s) => s.category === "VACCINE");
+
+  const hasBoarding = boardingServices.length > 0 || storefront.kennels.length > 0;
+
+  const anchors: NavAnchor[] = [];
+  if (storefront.services.length > 0) {
+    anchors.push({ href: "#prices", label: "บริการและราคา" });
+  }
+  if (hasBoarding) {
+    anchors.push({ href: "#boarding", label: "ฝากเลี้ยง" });
+  }
+  if (groomingServices.length > 0) {
+    anchors.push({ href: "#grooming", label: "อาบน้ำตัดขน" });
+  }
+  if (storefront.products.length > 0) {
+    anchors.push({ href: "#shop", label: "ร้านค้า" });
+  }
+  if (storefront.branches.length > 0) {
+    anchors.push({ href: "#contact", label: "ติดต่อ" });
+  }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-8">
-      <header className="flex items-center justify-between gap-4">
-        <ClinicMark />
-        {clinicName ? (
-          <p className="text-right text-sm text-stone-500">{clinicName}</p>
-        ) : null}
-      </header>
+    <div className={`${displayFont.variable} min-h-screen bg-paper text-ink`}>
+      <SiteHeader clinicName={storefront.clinicName} anchors={anchors} />
 
-      <section className="paw-dot mt-14 sm:mt-20">
-        <p className="text-sm font-medium tracking-wide text-teal">ระบบคลินิกสัตว์เลี้ยง</p>
-        <h1 className="mt-2 max-w-2xl text-4xl font-semibold leading-tight sm:text-5xl">
-          {clinicName ?? "PetCare Cloud"}
-        </h1>
-        <p className="mt-4 max-w-xl text-stone-500">
-          เลือกทางเข้าให้ตรงกับคุณ — พนักงานของคลินิก หรือเจ้าของสัตว์เลี้ยง
-        </p>
-      </section>
+      <main>
+        <Hero storefront={storefront} now={now} today={today} />
+        <PriceBoard services={storefront.services} />
+        <BoardingSection services={boardingServices} kennels={storefront.kennels} />
+        <GroomingSection services={groomingServices} />
+        <VaccineSection services={vaccineServices} />
+        <ShopSection products={storefront.products} />
+        <FirstVisitSection />
+        <ContactSection branches={storefront.branches} today={today} />
+      </main>
 
-      <div className="mt-10 grid gap-5 sm:grid-cols-2">
-        {ENTRANCES.map((entrance) => (
-          <Link
-            key={entrance.href}
-            href={entrance.href}
-            className={`clinic-card flex flex-col p-7 transition ${entrance.ring}`}
-          >
-            <span
-              className={`self-start rounded-full px-3 py-1 text-xs font-medium ${entrance.badge}`}
-            >
-              {entrance.eyebrow}
-            </span>
-            <h2 className="mt-4 text-2xl font-semibold">{entrance.title}</h2>
-            <p className="mt-2 grow text-sm leading-relaxed text-stone-500">{entrance.detail}</p>
-            <span className={`mt-6 text-sm font-medium ${entrance.accent}`}>
-              {entrance.cta} →
-            </span>
-          </Link>
-        ))}
-      </div>
-
-      <p className="mt-6 text-sm text-stone-500">
-        เจ้าของสัตว์ที่ยังเข้าไม่ได้ — แจ้งเคาน์เตอร์คลินิกให้ผูกเบอร์โทรของคุณก่อน
-        แล้วขอรหัสครั้งเดียวได้จากหน้าพอร์ทัล
-      </p>
-
-      <ul className="mt-12 grid gap-3 text-sm text-stone-500 sm:grid-cols-3">
-        <li className="clinic-card p-4">เปิดเคส walk-in จากเบอร์โทรหรือชื่อได้ในหน้าจอเดียว</li>
-        <li className="clinic-card p-4">จ่ายยาแบบ FEFO ตัดสต็อกและตั้งค่าใช้จ่ายในจังหวะเดียวกัน</li>
-        <li className="clinic-card p-4">ออกใบเสร็จและใบกำกับภาษีตามรูปแบบของไทย</li>
-      </ul>
-
-      <footer className="mt-auto pt-12 text-xs text-stone-400">
-        © {toBuddhistYear(new Date())} {clinicName ?? "PetCare Cloud"} · ขับเคลื่อนด้วย PetCare Cloud
-      </footer>
-    </main>
+      <SiteFooter clinicName={storefront.clinicName} now={now} />
+    </div>
   );
 }

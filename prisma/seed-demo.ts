@@ -67,6 +67,23 @@ export async function seedDemoClinic(prisma: PrismaClient) {
       },
     }));
 
+  // ข้อมูลหน้าร้านของสาขาเดโม (ที่อยู่/เบอร์สมมติ) — เติมเฉพาะฐานที่ยังไม่มี ไม่ทับค่าที่ผู้ใช้แก้แล้ว
+  if (!branch.addressLine && !branch.openTimeJson) {
+    const weekday = { open: "09:00", close: "20:00" };
+    const weekend = { open: "10:00", close: "18:00" };
+    await prisma.branch.update({
+      where: { id: branch.id },
+      data: {
+        addressLine: "88 ถนนสุขุมวิท (ที่อยู่ตัวอย่าง)",
+        district: "เขตวัฒนา",
+        province: "กรุงเทพมหานคร",
+        postalCode: "10110",
+        phone: "02-000-0000",
+        openTimeJson: { mon: weekday, tue: weekday, wed: weekday, thu: weekday, fri: weekday, sat: weekend, sun: weekend },
+      },
+    });
+  }
+
   const nune =
     (await prisma.user.findUnique({ where: { email: "nune@demo.local" } })) ??
     (await prisma.user.create({
@@ -408,6 +425,11 @@ async function seedCatalogAndStock(
     { code: "GROOM-NAIL", name: "ตัดเล็บ", category: "GROOMING", priceSatang: 15000, duration: 15 },
     { code: "BOARD-NIGHT", name: "ค่าห้องฝากเลี้ยง / คืน", category: "BOARDING", priceSatang: 50000 },
     { code: "PROC-NAIL", name: "ตัดเล็บ (ห้องตรวจ)", category: "PROCEDURE", priceSatang: 15000 },
+    { code: "VAX-DHPPL", name: "วัคซีนรวมสุนัข 5 โรค", category: "VACCINE", priceSatang: 55000 },
+    { code: "VAX-FVRCP", name: "วัคซีนรวมแมว 3 โรค", category: "VACCINE", priceSatang: 60000 },
+    { code: "LAB-CHEM", name: "ตรวจเลือดค่าตับและไต", category: "LAB", priceSatang: 120000 },
+    { code: "IMG-US", name: "อัลตราซาวด์ช่องท้อง", category: "IMAGING", priceSatang: 120000 },
+    { code: "GROOM-CAT", name: "อาบน้ำแมว", category: "GROOMING", priceSatang: 55000, duration: 60 },
   ];
 
   for (const s of services) {
@@ -448,7 +470,7 @@ async function seedCatalogAndStock(
     code: string;
     name: string;
     genericName?: string;
-    type: "DRUG" | "FOOD" | "RETAIL" | "VACCINE";
+    type: "DRUG" | "FOOD" | "RETAIL" | "VACCINE" | "SUPPLEMENT";
     strength?: string;
     baseUnit: string;
     price: number;
@@ -460,6 +482,10 @@ async function seedCatalogAndStock(
     { code: "FLEA-SPOT", name: "ยาหยดเห็บหมัด", type: "RETAIL", baseUnit: "หลอด", price: 38000 },
     { code: "TOY-BALL", name: "ลูกบอลยาง", type: "RETAIL", baseUnit: "ชิ้น", price: 8900 },
     { code: "VAX-RAB", name: "วัคซีนพิษสุนัขบ้า (ขวด)", genericName: "rabies vaccine", type: "VACCINE", baseUnit: "โดส", price: 25000, rx: true },
+    { code: "CAT-WET85", name: "อาหารเปียกแมว 85 ก.", type: "FOOD", baseUnit: "ซอง", price: 3500 },
+    { code: "LITTER-TOFU", name: "ทรายแมวเต้าหู้ 7 ลิตร", type: "RETAIL", baseUnit: "ถุง", price: 19000 },
+    { code: "LEASH-SET", name: "สายจูงพร้อมปลอกคอ", type: "RETAIL", baseUnit: "ชุด", price: 35000 },
+    { code: "FISH-OIL", name: "น้ำมันปลาบำรุงขน 100 มล.", type: "SUPPLEMENT", baseUnit: "ขวด", price: 45000 },
   ];
 
   for (const p of products) {
