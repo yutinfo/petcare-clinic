@@ -55,7 +55,7 @@
 
 ### dependabot 2026-12-07
 
-ทดสอบบนเครื่องโดย merge เข้ากับ main: #3 @types/node 26 และ #6 @types/bcryptjs 3 ผ่านครบ (tsc, eslint, unit 106, int 62, build) · #5 TypeScript 7 ทำ ESLint พังเพราะ typescript-eslint ยังไม่รองรับ TS 7.0 · #4 ESLint 10 lint ผ่าน แต่ plugin ใน eslint-config-next ยังประกาศ peer แค่ ESLint 9 — สองตัวหลังค้างไว้
+ทดสอบบนเครื่องโดย merge เข้ากับ main: #3 @types/node 26 และ #6 @types/bcryptjs 3 ผ่านครบ (tsc, eslint, unit 106, int 62, build) · #5 TypeScript 7 ทำ ESLint พังเพราะ typescript-eslint ยังไม่รองรับ TS 7.0 · #4 ESLint 10 lint ผ่าน แต่ plugin ใน eslint-config-next ยังประกาศ peer แค่ ESLint 9 — #4 merge แล้ว (f9cd305) หลังผู้ใช้อนุมัติ ตรวจซ้ำบน main: rule จาก react-hooks/jsx-a11y/@next ทำงานเหมือน ESLint 9, tsc/unit 118/int 72/build ผ่าน · #5 ยังค้าง
 
 ### 2026-12-07 — หน้าแรกสาธารณะของคลินิก (`/`)
 

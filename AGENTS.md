@@ -162,7 +162,7 @@ npm run dev                  # http://localhost:3000 — nune@demo.local / demo1
 - Server action รับอาร์กิวเมนต์จาก client ได้ทุกรูป: ตรวจด้วย `parseActionInput(schema, raw)` จาก `@/lib/action-input` ก่อนส่งเข้า module
 - CSV ทุกไฟล์สร้างผ่าน `toCsvText` / `csvCell` ใน `@/lib/csv` (กัน formula injection)
 - config ของ Vitest เป็น `vitest.config.mts` / `vitest.int.config.mts`
-- ESLint ตรึง 9.x เพราะ eslint-plugin-react/import ยังไม่รองรับ 10
+- ESLint 10 ใช้ได้ (ผู้ใช้อนุมัติ 2026-12-07) แต่ plugin ใน `eslint-config-next` (react, import, jsx-a11y) ยังประกาศ peer แค่ ≤9 — `npm ci` จึงขึ้น warning ERESOLVE เป็นปกติ · ห้ามเปิด `react/forward-ref-uses-ref` และ `react/jsx-filename-extension` จนกว่า eslint-plugin-react จะรองรับ ESLint 10 (สอง rule นี้เรียก API ที่ ESLint 10 ลบไปโดยไม่มี fallback จะพังตอน lint)
 
 **กติกา UI (ธ.ค. 2026 — สเปกเต็มที่ `.team/ui/00-design-spec.md`)**
 - เนื้อหาเต็มความกว้าง ไม่ครอบด้วย `max-w-*` ยกเว้นเอกสารพิมพ์ (ใบเสร็จ ใบรับรอง ฉลากยา) · รายการหลายแถวใช้ `table.data-table` ใน `Panel flush`/`TableShell` ตัวเลขใส่ `.num`
